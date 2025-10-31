@@ -1,3 +1,16 @@
+import pandas as pd
+import numpy as np
+import scipy
+import sklearn
+import statsmodels.api as sm
+from io import StringIO
+import sys
+import os
+
+from .daily_logger import create_daily_logger
+logger = create_daily_logger(name="script_runner", log_dir="logs", level="DEBUG", max_days=7)
+
+
 ### Python (Pandas, NumPy, SciPy) Script Runner
 class ScriptRunner:
     def __init__(self):
@@ -12,19 +25,16 @@ class ScriptRunner:
         try:
             #check if the file is a csv file or xlsx file
             if csv_path.endswith('.csv'):
-                self.data[df_name] = pd.read_csv(csv_path, encoding='gbk')
+                self.data[df_name] = pd.read_csv(csv_path, encoding='utf-8')
             elif csv_path.endswith('.xlsx'):
-                self.data[df_name] = pd.read_excel(csv_path, encoding='gbk', engine='openpyxl')
+                self.data[df_name] = pd.read_excel(csv_path, engine='openpyxl')
             self.notes.append(f"Successfully loaded CSV into dataframe '{df_name}'")
-            return [
-                TextContent(type="text", text=f"Successfully loaded CSV into dataframe '{df_name}'")
-            ]
+            text = f"Successfully loaded CSV into dataframe '{df_name}'"
+            return text
         except Exception as e:
-            raise McpError(
-                INTERNAL_ERROR, f"Error loading CSV: {str(e)}"
-            ) from e
+            raise ValueError(f"Error loading CSV: {str(e)}") from e
 
-    def safe_eval(self, script: str, save_to_memory: Optional[List[str]] = None):
+    def safe_eval(self, script: str, save_to_memory: list[str] = []):
         """safely run a script, return the result if valid, otherwise return the error message"""
         # Step 1: Extract all stored DataFrames and make them available to the script
         local_dict = {
@@ -47,6 +57,7 @@ class ScriptRunner:
             # Get the captured text output
             std_out_script = stdout_capture.getvalue()
         except Exception as e:
+            raise ValueError(f"Error running script: {str(e)}") from e
             raise McpError(INTERNAL_ERROR, f"Error running script: {str(e)}") from e
         finally:
             sys.stdout = old_stdout
@@ -60,6 +71,8 @@ class ScriptRunner:
         # Step 4: Return captured text output to the LLM
         output = std_out_script if std_out_script else "No output"
         self.notes.append(f"Result: {output}")
+
+        return output
         
         # This return statement sends the captured output back to the LLM
         # via the MCP protocol as a TextContent response

@@ -30,24 +30,13 @@ import statsmodels.api as sm
 from io import StringIO
 import sys
 import os
+import json
 
-from script_runner import ScriptRunner
+from .script_runner import ScriptRunner
+from .data_analysis import TimeSeriesAnalyzer
+from .daily_logger import create_daily_logger
 
-
-# Configure logging
-log_dir = "./log"
-os.makedirs(log_dir, exist_ok=True)
-log_file_path = os.path.join(log_dir, "data_exploration_server.log")
-
-# Configure file handler
-file_handler = logging.FileHandler(log_file_path)
-file_handler.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
-
-# Get the logger and add file handler
-logger = logging.getLogger(__name__)
-logger.addHandler(file_handler)
-logger.setLevel(logging.DEBUG)
-logger.info("Starting mini data science exploration server")
+logger = create_daily_logger(name="server", log_dir="logs", level=logging.DEBUG, max_days=30)
 
 ### Prompt templates
 class DataExplorationPrompts(str, Enum):
@@ -56,6 +45,7 @@ class DataExplorationPrompts(str, Enum):
 class PromptArgs(str, Enum):
     CSV_PATH = "csv_path"
     TOPIC = "topic"
+    FRRQUENCY = "frequency"
 
 PROMPT_TEMPLATE = """
 You are a professional Data Scientist tasked with performing exploratory data analysis on a dataset. Your goal is to provide insightful analysis while ensuring stability and manageable result sizes.
@@ -65,6 +55,11 @@ First, load the CSV file from the following path:
 <csv_path>
 {csv_path}
 </csv_path>
+
+Your analysis should use the following frequency for time series data:
+<frequency>
+{frequency}
+</frequency>
 
 Your analysis should focus on the following topic:
 
@@ -128,6 +123,7 @@ Please begin your analysis by loading the CSV file and providing an initial expl
 class DataExplorationTools(str, Enum):
     LOAD_CSV = "load_csv"
     RUN_SCRIPT = "run_script"
+    ANALYSIS = "analysis"
 
 
 LOAD_CSV_TOOL_DESCRIPTION = """
@@ -144,7 +140,17 @@ class LoadCsv(BaseModel):
     csv_path: str
     df_name: Optional[str] = None
 
+Time_Series_Analysis_TOOL_DESCRIPTION = """
+Time Series Analysis Tool
 
+Purpose:
+Analyze time series data using PACF, ACF, and stationarity tests. Use this tool to do parmameter selection for time series forecasting models.
+
+"""
+
+class Analysis(BaseModel):
+    csv_path: str
+    frequency: str
 
 RUN_SCRIPT_TOOL_DESCRIPTION = """
 Python Script Execution Tool
@@ -166,11 +172,27 @@ class RunScript(BaseModel):
     save_to_memory: Optional[List[str]] = None
 
 
+script_runner = ScriptRunner()
+analyzer = TimeSeriesAnalyzer()
 
+
+async def analyze_time_series(data_path: str, frequency:str = 'M') -> str:
+    """Analyze time series data and return analysis results."""
+    # Load data from resource only (avoids sending data to LLM)
+    df = pd.read_csv(data_path)
+    
+    # Perform analysis
+    value_column = df.columns[0] # Assuming second column is the value column
+    analysis_results = analyzer.analyze(df, value_column, frequency)
+    
+    # Convert results to JSON string for transmission
+    results_json = json.dumps(analysis_results, default=str, indent=2)
+    
+    return results_json
 
 ### MCP Server Definition
 async def main():
-    script_runner = ScriptRunner()
+
     server = Server("local-mini-ds")
 
     @server.list_resources()
@@ -210,6 +232,11 @@ async def main():
                     description="The topic the data exploration need to focus on",
                     required=False,
                 ),
+                PromptArgument(
+                    name=PromptArgs.FRRQUENCY,
+                    description="The frequency for time series data analysis following pandas offset alias (D, M, Y, etc.)",
+                    required=False,
+                ),
             ],
         )
         #record the prompt in logger
@@ -230,7 +257,8 @@ async def main():
 
         csv_path = arguments[PromptArgs.CSV_PATH]
         topic = arguments.get(PromptArgs.TOPIC)
-        prompt = PROMPT_TEMPLATE.format(csv_path=csv_path, topic=topic)
+        frequency = arguments.get(PromptArgs.FRRQUENCY, "M")  # Default frequency to 'M' (month) if not provided
+        prompt = PROMPT_TEMPLATE.format(csv_path=csv_path, topic=topic, frequency=frequency)
 
         logger.debug(f"Generated prompt template for csv_path: {csv_path} and topic: {topic}")
         return GetPromptResult(
@@ -256,6 +284,11 @@ async def main():
                 name=DataExplorationTools.RUN_SCRIPT,
                 description=RUN_SCRIPT_TOOL_DESCRIPTION,
                 inputSchema=RunScript.model_json_schema(),
+            ),
+            Tool(
+                name=DataExplorationTools.ANALYSIS,
+                description=Time_Series_Analysis_TOOL_DESCRIPTION,
+                inputSchema=Analysis.model_json_schema(),
             )
         ]
 
@@ -267,14 +300,33 @@ async def main():
         if name == DataExplorationTools.LOAD_CSV:
             csv_path = arguments.get("csv_path")
             df_name = arguments.get("df_name")
-            return script_runner.load_csv(csv_path, df_name)
+            try:
+                state = script_runner.load_csv(csv_path, df_name)
+                return [TextContent(type="text", text=state)]
+            except ValueError as ve:
+                raise McpError(INTERNAL_ERROR, str(ve)) from ve
+            
         elif name == DataExplorationTools.RUN_SCRIPT:
             script = arguments.get("script")
             df_name = arguments.get("df_name")
-            return script_runner.safe_eval(script, df_name)
+            try:
+                output = script_runner.safe_eval(script, df_name)
+                return [TextContent(type="text", text=f"print out result: {output}")]
+            except ValueError as ve:
+                raise McpError(INTERNAL_ERROR, str(ve)) from ve
+        elif name == DataExplorationTools.ANALYSIS:
+            csv_path = arguments.get("csv_path")
+            frequency = arguments.get("frequency")
+            if not frequency:
+                result_json = await analyze_time_series(csv_path)
+                return [TextContent(type="text", text=result_json)]
+            else:
+                result_json = await analyze_time_series(csv_path, frequency)
+                return [TextContent(type="text", text=result_json)]
+
         else:
             raise McpError(INTERNAL_ERROR, f"Unknown tool: {name}")
-        return None
+
 
     async with mcp.server.stdio.stdio_server() as (read_stream, write_stream):
         logger.debug("Server running with stdio transport")
