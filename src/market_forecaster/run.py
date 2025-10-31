@@ -31,6 +31,8 @@ from io import StringIO
 import sys
 import os
 
+from script_runner import ScriptRunner
+
 
 # Configure logging
 log_dir = "./log"
@@ -164,63 +166,7 @@ class RunScript(BaseModel):
     save_to_memory: Optional[List[str]] = None
 
 
-### Python (Pandas, NumPy, SciPy) Script Runner
-class ScriptRunner:
-    def __init__(self):
-        self.data = {}
-        self.df_count = 0
-        self.notes: list[str] = []
 
-    def load_csv(self, csv_path: str, df_name:str = None):
-        self.df_count += 1
-        if not df_name:
-            df_name = f"df_{self.df_count}"
-        try:
-            self.data[df_name] = pd.read_csv(csv_path, encoding='gbk')
-            self.notes.append(f"Successfully loaded CSV into dataframe '{df_name}'")
-            return [
-                TextContent(type="text", text=f"Successfully loaded CSV into dataframe '{df_name}'")
-            ]
-        except Exception as e:
-            raise McpError(
-                INTERNAL_ERROR, f"Error loading CSV: {str(e)}"
-            ) from e
-
-    def safe_eval(self, script: str, save_to_memory: Optional[List[str]] = None):
-        """safely run a script, return the result if valid, otherwise return the error message"""
-        # first extract dataframes from the self.data
-        local_dict = {
-            **{df_name: df for df_name, df in self.data.items()},
-        }
-        logger.debug(f"Local dictionary for script execution: {local_dict}")
-        logger.debug(f"Script to be executed: {script}")
-        logger.debug(f"Dataframes to be saved: {save_to_memory}")
-
-        # execute the script and return the result and if there is error, return the error message
-        try:
-            stdout_capture = StringIO()
-            old_stdout = sys.stdout
-            sys.stdout = stdout_capture
-            self.notes.append(f"Running script: \n{script}")
-            # pylint: disable=exec-used
-            exec(script, \
-                {'pd': pd, 'np': np, 'scipy': scipy, 'sklearn': sklearn, 'statsmodels': sm}, \
-                local_dict)
-            std_out_script = stdout_capture.getvalue()
-        except Exception as e:
-            raise McpError(INTERNAL_ERROR, f"Error running script: {str(e)}") from e
-
-        # check if the result is a dataframe
-        if save_to_memory:
-            for df_name in save_to_memory:
-                self.notes.append(f"Saving dataframe '{df_name}' to memory")
-                self.data[df_name] = local_dict.get(df_name)
-
-        output = std_out_script if std_out_script else "No output"
-        self.notes.append(f"Result: {output}")
-        return [
-            TextContent(type="text", text=f"print out result: {output}")
-        ]
 
 ### MCP Server Definition
 async def main():
@@ -276,11 +222,11 @@ async def main():
         logger.debug(f"Handling get_prompt request for {name} with args {arguments}")
         if name != DataExplorationPrompts.EXPLORE_DATA:
             logger.error(f"Unknown prompt: {name}")
-            raise ValueError(f"Unknown prompt: {name}")
+            raise McpError(INTERNAL_ERROR, f"Unknown prompt: {name}")
 
         if not arguments or PromptArgs.CSV_PATH not in arguments:
             logger.error("Missing required argument: csv_path")
-            raise ValueError("Missing required argument: csv_path")
+            raise McpError(INTERNAL_ERROR, "Missing required argument: csv_path")
 
         csv_path = arguments[PromptArgs.CSV_PATH]
         topic = arguments.get(PromptArgs.TOPIC)
