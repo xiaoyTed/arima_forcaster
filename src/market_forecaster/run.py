@@ -34,6 +34,7 @@ import json
 
 from .script_runner import ScriptRunner
 from .data_analysis import TimeSeriesAnalyzer
+from .arima_model import ARIMAModel
 from .daily_logger import create_daily_logger
 
 logger = create_daily_logger(name="server", log_dir="logs", level=logging.DEBUG, max_days=30)
@@ -47,9 +48,9 @@ class PromptArgs(str, Enum):
     TOPIC = "topic"
     FRRQUENCY = "frequency"
 
-PROMPT_TEMPLATE = """
-You are a professional Data Scientist tasked with performing exploratory data analysis on a dataset. Your goal is to provide insightful analysis while ensuring stability and manageable result sizes.
 
+PROMPT_TEMPLATE = """
+You are a professional Data Scientist tasked with time series data analysis and forecasting.
 First, load the CSV file from the following path:
 
 <csv_path>
@@ -70,40 +71,25 @@ Your analysis should focus on the following topic:
 You have access to the following tools for your analysis:
 1. load_csv: Use this to load the CSV file.
 2. run-script: Use this to execute Python scripts on the MCP server.
+3. analysis: Use this to analyze the time series data.
+4. arima_fitter: Use this to fit the ARIMA model.
+5. arima_forecast: Use this to forecast the time series data.
 
 Please follow these steps carefully:
 
 1. Load the CSV file using the load_csv tool.
 
-2. Explore the dataset. Provide a brief summary of its structure, including the number of rows, columns, and data types. Wrap your exploration process in <dataset_exploration> tags, including:
-   - List of key statistics about the dataset
-   - Potential challenges you foresee in analyzing this data
+2. Explore the dataset. Use analysis tool to provide a brief summary of its time series features.like frequency, trend, seasonality, etc.
 
-3. Wrap your thought process in <analysis_planning> tags:
-   Analyze the dataset size and complexity:
-   - How many rows and columns does it have?
-   - Are there any potential computational challenges based on the data types or volume?
-   - What kind of questions would be appropriate given the dataset's characteristics and the analysis topic?
-   - How can we ensure that our questions won't result in excessively large outputs?
+3. To do parameter selection for ARIMA model, use arima_fitter tool to fit the model.
 
-   Based on this analysis:
-   - List 10 potential questions related to the analysis topic
-   - Evaluate each question against the following criteria:
-     * Directly related to the analysis topic
-     * Can be answered with reasonable computational effort
-     * Will produce manageable result sizes
-     * Provides meaningful insights into the data
-     * focuses on the trends and patterns in the data
-   - Select the top 5 questions that best meet all criteria
-
-4. List the 5 questions you've selected, ensuring they meet the criteria outlined above.
+4. if necessary, request by user, or you think it's helpful for forecasting, list 5 questions related to the analysis topic, and evaluate each question against the following criteria:
 
 5. For each question, follow these steps:
    a. Wrap your thought process in <analysis_planning> tags:
       - How can I structure the Python script to efficiently answer this question?
       - What data preprocessing steps are necessary?
       - How can I limit the output size to ensure stability?
-      - What type of visualization would best represent the results?
       - Outline the main steps the script will follow
    
    b. Write a Python script especially using time seriel tool in sklearn lib to answer the question. Include comments explaining your approach and any measures taken to limit output size.
@@ -111,9 +97,6 @@ Please follow these steps carefully:
    c. Use the run_script tool to execute your Python script on the MCP server.
    
    d. make sure to output is about market forecasting and time series analysis, and it should be manageable in size. If the output is too large, summarize the results or provide key statistics instead.
-
-
-Remember to prioritize stability and manageability in your analysis. If at any point you encounter potential issues with large result sets, adjust your approach accordingly.
 
 Please begin your analysis by loading the CSV file and providing an initial exploration of the dataset.
 """
@@ -124,7 +107,8 @@ class DataExplorationTools(str, Enum):
     LOAD_CSV = "load_csv"
     RUN_SCRIPT = "run_script"
     ANALYSIS = "analysis"
-
+    ARIMA_FITTER = "arima_fitter"
+    ARIMA_FORECAST = "arima_forecast"
 
 LOAD_CSV_TOOL_DESCRIPTION = """
 Load CSV File Tool
@@ -140,6 +124,7 @@ class LoadCsv(BaseModel):
     csv_path: str
     df_name: Optional[str] = None
 
+
 Time_Series_Analysis_TOOL_DESCRIPTION = """
 Time Series Analysis Tool
 
@@ -151,6 +136,35 @@ Analyze time series data using PACF, ACF, and stationarity tests. Use this tool 
 class Analysis(BaseModel):
     csv_path: str
     frequency: str
+
+Arima_Fitter_TOOL_DESCRIPTION = """
+Fit ARIMA model with parameter from time series analysis tool.
+
+Args description:
+- csv_path: The path to the csv file
+- max_p: The maximum AR order
+- max_d: The maximum differencing order
+- max_q: The maximum MA order
+- seasonal: Whether to use seasonal ARIMA
+"""
+class ArimaFitter(BaseModel):
+    csv_path: str
+    max_p: int
+    max_d: int
+    max_q: int
+    seasonal: bool
+
+Arima_Forecast_TOOL_DESCRIPTION = """
+Generate forecasts using fitted ARIMA model
+
+Args description:
+- periods: The number of periods to forecast
+- confidence_level: The confidence level for the forecast
+"""
+class ArimaForecast(BaseModel):
+    periods: int = 6
+    confidence_level: float = 0.95
+
 
 RUN_SCRIPT_TOOL_DESCRIPTION = """
 Python Script Execution Tool
@@ -174,21 +188,33 @@ class RunScript(BaseModel):
 
 script_runner = ScriptRunner()
 analyzer = TimeSeriesAnalyzer()
+arima_model = ARIMAModel()
 
 
 async def analyze_time_series(data_path: str, frequency:str = 'M') -> str:
     """Analyze time series data and return analysis results."""
     # Load data from resource only (avoids sending data to LLM)
     df = pd.read_csv(data_path)
-    
     # Perform analysis
-    value_column = df.columns[0] # Assuming second column is the value column
+    value_column = df.columns[1] # Assuming second column is the value column
     analysis_results = analyzer.analyze(df, value_column, frequency)
-    
     # Convert results to JSON string for transmission
     results_json = json.dumps(analysis_results, default=str, indent=2)
-    
     return results_json
+
+async def fit_arima(data_path: str, max_p: int, max_d: int, max_q: int, seasonal: bool) -> str:
+    """Fit ARIMA model and return fitting results."""
+    global arima_model
+    df = pd.read_csv(data_path)
+    value_column = df.columns[1] # Assuming second column is the value column
+    fitting_results = arima_model.fit(df, value_column, max_p, max_d, max_q, seasonal)
+    return json.dumps(fitting_results, default=str, indent=2)
+
+async def forecast_arima(periods: int, confidence_level: float = 0.95) -> str:
+    """Forecast time series data using fitted ARIMA model and return forecast results."""
+    global arima_model
+    forecast_results = arima_model.forecast(periods, confidence_level)
+    return json.dumps(forecast_results, default=str, indent=2)
 
 ### MCP Server Definition
 async def main():
@@ -289,6 +315,16 @@ async def main():
                 name=DataExplorationTools.ANALYSIS,
                 description=Time_Series_Analysis_TOOL_DESCRIPTION,
                 inputSchema=Analysis.model_json_schema(),
+            ),
+            Tool(
+                name=DataExplorationTools.ARIMA_FITTER,
+                description=Arima_Fitter_TOOL_DESCRIPTION,
+                inputSchema=ArimaFitter.model_json_schema(),
+            ),
+            Tool(
+                name=DataExplorationTools.ARIMA_FORECAST,
+                description=Arima_Forecast_TOOL_DESCRIPTION,
+                inputSchema=ArimaForecast.model_json_schema(),
             )
         ]
 
@@ -323,7 +359,19 @@ async def main():
             else:
                 result_json = await analyze_time_series(csv_path, frequency)
                 return [TextContent(type="text", text=result_json)]
-
+        elif name == DataExplorationTools.ARIMA_FITTER:
+            csv_path = arguments.get("csv_path")
+            max_p = arguments.get("max_p")
+            max_d = arguments.get("max_d")
+            max_q = arguments.get("max_q")
+            seasonal = arguments.get("seasonal")
+            result_json = await fit_arima(csv_path, max_p, max_d, max_q, seasonal)
+            return [TextContent(type="text", text=result_json)]
+        elif name == DataExplorationTools.ARIMA_FORECAST:
+            periods = arguments.get("periods")
+            confidence_level = arguments.get("confidence_level")
+            result_json = await forecast_arima(periods, confidence_level)
+            return [TextContent(type="text", text=result_json)]
         else:
             raise McpError(INTERNAL_ERROR, f"Unknown tool: {name}")
 

@@ -22,17 +22,25 @@ class ScriptRunner:
         self.df_count += 1
         if not df_name:
             df_name = f"df_{self.df_count}"
-        try:
-            #check if the file is a csv file or xlsx file
-            if csv_path.endswith('.csv'):
-                self.data[df_name] = pd.read_csv(csv_path, encoding='utf-8')
-            elif csv_path.endswith('.xlsx'):
+
+        if csv_path.endswith('.csv'):
+            try:
+                self.data[df_name] = pd.read_csv(csv_path)
+            except UnicodeDecodeError:
+                self.data[df_name] = pd.read_csv(csv_path, encoding='gbk')
+            except Exception as e:
+                raise ValueError(f"Error reading CSV file: {e}") from e
+        elif csv_path.endswith('.xls'):
+            try:
+                self.data[df_name] = pd.read_excel(csv_path, engine='xlrd')
+            except Exception as e:
+                raise ValueError(f"Error reading Excel file: {e}") from e
+        elif csv_path.endswith('.xlsx'):
+            try:
                 self.data[df_name] = pd.read_excel(csv_path, engine='openpyxl')
-            self.notes.append(f"Successfully loaded CSV into dataframe '{df_name}'")
-            text = f"Successfully loaded CSV into dataframe '{df_name}'"
-            return text
-        except Exception as e:
-            raise ValueError(f"Error loading CSV: {str(e)}") from e
+            except Exception as e:
+                raise ValueError(f"Error reading Excel file: {e}") from e
+
 
     def safe_eval(self, script: str, save_to_memory: list[str] = []):
         """safely run a script, return the result if valid, otherwise return the error message"""
