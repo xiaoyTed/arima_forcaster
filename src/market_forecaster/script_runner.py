@@ -66,7 +66,6 @@ class ScriptRunner:
             std_out_script = stdout_capture.getvalue()
         except Exception as e:
             raise ValueError(f"Error running script: {str(e)}") from e
-            raise McpError(INTERNAL_ERROR, f"Error running script: {str(e)}") from e
         finally:
             sys.stdout = old_stdout
 

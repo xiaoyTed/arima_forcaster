@@ -8,7 +8,6 @@ from mcp.types import (
     TextContent,
     Tool,
     Resource,
-    INTERNAL_ERROR,
     Prompt,
     PromptArgument,
     EmbeddedResource,
@@ -310,11 +309,11 @@ async def main():
         logger.debug(f"Handling get_prompt request for {name} with args {arguments}")
         if name != DataExplorationPrompts.EXPLORE_DATA:
             logger.error(f"Unknown prompt: {name}")
-            raise McpError(INTERNAL_ERROR, f"Unknown prompt: {name}")
+            raise McpError(f"Unknown prompt: {name}")
 
         if not arguments or PromptArgs.CSV_PATH not in arguments:
             logger.error("Missing required argument: csv_path")
-            raise McpError(INTERNAL_ERROR, "Missing required argument: csv_path")
+            raise McpError("Missing required argument: csv_path")
 
         csv_path = arguments[PromptArgs.CSV_PATH]
         topic = arguments.get(PromptArgs.TOPIC)
@@ -375,7 +374,7 @@ async def main():
                 state = script_runner.load_csv(csv_path, df_name)
                 return [TextContent(type="text", text=state)]
             except ValueError as ve:
-                raise McpError(INTERNAL_ERROR, str(ve)) from ve
+                raise McpError(str(ve)) from ve
             
         elif name == DataExplorationTools.RUN_SCRIPT:
             script = arguments.get("script")
@@ -384,7 +383,7 @@ async def main():
                 output = script_runner.safe_eval(script, df_name)
                 return [TextContent(type="text", text=f"print out result: {output}")]
             except ValueError as ve:
-                raise McpError(INTERNAL_ERROR, str(ve)) from ve
+                raise McpError(str(ve)) from ve
         elif name == DataExplorationTools.ANALYSIS:
             csv_path = arguments.get("csv_path")
             frequency = arguments.get("frequency")
@@ -408,7 +407,7 @@ async def main():
             result_json = await forecast_arima(periods, confidence_level)
             return [TextContent(type="text", text=result_json)]
         else:
-            raise McpError(INTERNAL_ERROR, f"Unknown tool: {name}")
+            raise McpError(f"Unknown tool: {name}")
 
 
     async with mcp.server.stdio.stdio_server() as (read_stream, write_stream):
