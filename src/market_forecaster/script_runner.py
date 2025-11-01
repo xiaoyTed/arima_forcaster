@@ -40,6 +40,8 @@ class ScriptRunner:
                 self.data[df_name] = pd.read_excel(csv_path, engine='openpyxl')
             except Exception as e:
                 raise ValueError(f"Error reading Excel file: {e}") from e
+        
+        return f"Successfully loaded {csv_path} as '{df_name}'"
 
 
     def safe_eval(self, script: str, save_to_memory: list[str] = []):

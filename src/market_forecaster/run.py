@@ -192,22 +192,24 @@ arima_model = ARIMAModel()
 
 async def analyze_time_series(data_path: str, frequency:str = 'M') -> str:
     """Analyze time series data and return analysis results."""
+    global analyzer
+    
     # Load data from resource only (avoids sending data to LLM)
-    if csv_path.endswith('.csv'):
+    if data_path.endswith('.csv'):
         try:
-            self.data[df_name] = pd.read_csv(csv_path)
+            df = pd.read_csv(data_path)
         except UnicodeDecodeError:
-            self.data[df_name] = pd.read_csv(csv_path, encoding='gbk')
+            df = pd.read_csv(data_path, encoding='gbk')
         except Exception as e:
             raise ValueError(f"Error reading CSV file: {e}") from e
-    elif csv_path.endswith('.xls'):
+    elif data_path.endswith('.xls'):
         try:
-            self.data[df_name] = pd.read_excel(csv_path, engine='xlrd')
+            df = pd.read_excel(data_path, engine='xlrd')
         except Exception as e:
             raise ValueError(f"Error reading Excel file: {e}") from e
-    elif csv_path.endswith('.xlsx'):
+    elif data_path.endswith('.xlsx'):
         try:
-            self.data[df_name] = pd.read_excel(csv_path, engine='openpyxl')
+            df = pd.read_excel(data_path, engine='openpyxl')
         except Exception as e:
             raise ValueError(f"Error reading Excel file: {e}") from e
 
@@ -222,21 +224,21 @@ async def fit_arima(data_path: str, max_p: int, max_d: int, max_q: int, seasonal
     """Fit ARIMA model and return fitting results."""
     global arima_model
 
-    if csv_path.endswith('.csv'):
+    if data_path.endswith('.csv'):
         try:
-            self.data[df_name] = pd.read_csv(csv_path)
+            df = pd.read_csv(data_path)
         except UnicodeDecodeError:
-            self.data[df_name] = pd.read_csv(csv_path, encoding='gbk')
+            df = pd.read_csv(data_path, encoding='gbk')
         except Exception as e:
             raise ValueError(f"Error reading CSV file: {e}") from e
-    elif csv_path.endswith('.xls'):
+    elif data_path.endswith('.xls'):
         try:
-            self.data[df_name] = pd.read_excel(csv_path, engine='xlrd')
+            df = pd.read_excel(data_path, engine='xlrd')
         except Exception as e:
             raise ValueError(f"Error reading Excel file: {e}") from e
-    elif csv_path.endswith('.xlsx'):
+    elif data_path.endswith('.xlsx'):
         try:
-            self.data[df_name] = pd.read_excel(csv_path, engine='openpyxl')
+            df = pd.read_excel(data_path, engine='openpyxl')
         except Exception as e:
             raise ValueError(f"Error reading Excel file: {e}") from e
             
@@ -378,9 +380,9 @@ async def main():
             
         elif name == DataExplorationTools.RUN_SCRIPT:
             script = arguments.get("script")
-            df_name = arguments.get("df_name")
+            df_name = arguments.get("save_to_memory")
             try:
-                output = script_runner.safe_eval(script, df_name)
+                output = script_runner.safe_eval(script, save_to_memory)
                 return [TextContent(type="text", text=f"print out result: {output}")]
             except ValueError as ve:
                 raise McpError(str(ve)) from ve
