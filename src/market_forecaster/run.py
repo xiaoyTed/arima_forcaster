@@ -162,7 +162,7 @@ Args description:
 """
 class ArimaForecast(BaseModel):
     periods: int = 6
-    confidence_level: float = 0.95
+    confidence_level: float = 0.85
 
 
 RUN_SCRIPT_TOOL_DESCRIPTION = """
@@ -380,7 +380,7 @@ async def main():
             
         elif name == DataExplorationTools.RUN_SCRIPT:
             script = arguments.get("script")
-            df_name = arguments.get("save_to_memory")
+            save_to_memory = arguments.get("save_to_memory")
             try:
                 output = script_runner.safe_eval(script, save_to_memory)
                 return [TextContent(type="text", text=f"print out result: {output}")]
