@@ -194,7 +194,24 @@ arima_model = ARIMAModel()
 async def analyze_time_series(data_path: str, frequency:str = 'M') -> str:
     """Analyze time series data and return analysis results."""
     # Load data from resource only (avoids sending data to LLM)
-    df = pd.read_csv(data_path)
+    if csv_path.endswith('.csv'):
+        try:
+            self.data[df_name] = pd.read_csv(csv_path)
+        except UnicodeDecodeError:
+            self.data[df_name] = pd.read_csv(csv_path, encoding='gbk')
+        except Exception as e:
+            raise ValueError(f"Error reading CSV file: {e}") from e
+    elif csv_path.endswith('.xls'):
+        try:
+            self.data[df_name] = pd.read_excel(csv_path, engine='xlrd')
+        except Exception as e:
+            raise ValueError(f"Error reading Excel file: {e}") from e
+    elif csv_path.endswith('.xlsx'):
+        try:
+            self.data[df_name] = pd.read_excel(csv_path, engine='openpyxl')
+        except Exception as e:
+            raise ValueError(f"Error reading Excel file: {e}") from e
+
     # Perform analysis
     value_column = df.columns[1] # Assuming second column is the value column
     analysis_results = analyzer.analyze(df, value_column, frequency)
@@ -205,7 +222,25 @@ async def analyze_time_series(data_path: str, frequency:str = 'M') -> str:
 async def fit_arima(data_path: str, max_p: int, max_d: int, max_q: int, seasonal: bool) -> str:
     """Fit ARIMA model and return fitting results."""
     global arima_model
-    df = pd.read_csv(data_path)
+
+    if csv_path.endswith('.csv'):
+        try:
+            self.data[df_name] = pd.read_csv(csv_path)
+        except UnicodeDecodeError:
+            self.data[df_name] = pd.read_csv(csv_path, encoding='gbk')
+        except Exception as e:
+            raise ValueError(f"Error reading CSV file: {e}") from e
+    elif csv_path.endswith('.xls'):
+        try:
+            self.data[df_name] = pd.read_excel(csv_path, engine='xlrd')
+        except Exception as e:
+            raise ValueError(f"Error reading Excel file: {e}") from e
+    elif csv_path.endswith('.xlsx'):
+        try:
+            self.data[df_name] = pd.read_excel(csv_path, engine='openpyxl')
+        except Exception as e:
+            raise ValueError(f"Error reading Excel file: {e}") from e
+            
     value_column = df.columns[1] # Assuming second column is the value column
     fitting_results = arima_model.fit(df, value_column, max_p, max_d, max_q, seasonal)
     return json.dumps(fitting_results, default=str, indent=2)
