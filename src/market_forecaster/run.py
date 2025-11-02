@@ -80,11 +80,11 @@ Please follow these steps carefully:
 
 1. Load the CSV file using the load_csv tool.
 
-2. Explore the dataset. Use analysis tool to provide a brief summary of its time series features.like frequency, trend, seasonality, etc.
+2. Explore the dataset. Use analysis tool include "Time Series Analysis Tool", "Vector Time Series Analysis Tool" to provide a brief summary of its time series features.like frequency, trend, seasonality, etc.if there are multiple data columdn use Vector Time Series Analysis Tool to analyze the vector time series data, else use Time Series Analysis Tool to analyze the single time series data.
 
-3. To do parameter selection for ARIMA model, use arima_fitter tool to fit the model. Make sure to use the analysis results to guide the parameter selection.
+3. To do parameter selection before fitting time series model. Make sure to use the analysis results to guide the parameter selection.
 
-4. if necessary, request by user, or you think it's helpful for forecasting, list 5 questions related to the analysis topic, and evaluate each question against the following criteria:
+4. if request by user who want to do further step analysis, list 5 questions related to the analysis topic, and evaluate each question against the following criteria:
 
 5. For each question, follow these steps:
    a. Wrap your thought process in <analysis_planning> tags:
@@ -92,12 +92,6 @@ Please follow these steps carefully:
       - What data preprocessing steps are necessary?
       - How can I limit the output size to ensure stability?
       - Outline the main steps the script will follow
-   
-   b. Write a Python script especially using time seriel tool in sklearn lib to answer the question. Include comments explaining your approach and any measures taken to limit output size.
-   
-   c. Use the run_script tool to execute your Python script on the MCP server.
-   
-   d. make sure to output is about market forecasting and time series analysis, and it should be manageable in size. If the output is too large, summarize the results or provide key statistics instead.
 
 Please begin your analysis by loading the CSV file and providing an initial exploration of the dataset.
 """
@@ -255,8 +249,11 @@ async def analyze_time_series(data_path: str, frequency:str = 'M') -> str:
         except Exception as e:
             raise ValueError(f"Error reading Excel file: {e}") from e
 
+    # set first column as datetime index
+    df.iloc[:, 0] = pd.to_datetime(df.iloc[:, 0])
+    df.set_index(df.columns[0], inplace=True)
     # Perform analysis
-    value_column = df.columns[1] # Assuming second column is the value column
+    value_column = df.columns[0] # Assuming second column is the value column
     analysis_results = analyzer.analyze(df, value_column, frequency)
     # Convert results to JSON string for transmission
     results_json = json.dumps(analysis_results, default=str, indent=2)
@@ -283,8 +280,10 @@ async def analyze_vector_time_series(data_path: str, frequency:str = 'M') -> str
             df = pd.read_excel(data_path, engine='openpyxl')
         except Exception as e:
             raise ValueError(f"Error reading Excel file: {e}") from e
-
-    value_columns = df.columns[1:]
+    # set first column as datetime index
+    df.iloc[:, 0] = pd.to_datetime(df.iloc[:, 0])
+    df.set_index(df.columns[0], inplace=True)
+    value_columns = df.columns[0:]
     analysis_results = vector_analyzer.analyze(df, value_columns, frequency)
     return json.dumps(analysis_results, default=str, indent=2)
 
@@ -308,8 +307,10 @@ async def fit_vector_arima(data_path: str, value_columns: List[str], order: tupl
             df = pd.read_excel(data_path, engine='openpyxl')
         except Exception as e:
             raise ValueError(f"Error reading Excel file: {e}") from e
-
-    value_columns = df.columns[1:]
+    # set first column as datetime index
+    df.iloc[:, 0] = pd.to_datetime(df.iloc[:, 0])
+    df.set_index(df.columns[0], inplace=True)
+    value_columns = df.columns[0:]
     max_p = 5
     fitting_results = vector_arima_model.fit(df, value_columns, order, max_p, use_var)
     return json.dumps(fitting_results, default=str, indent=2)
@@ -336,8 +337,11 @@ async def fit_arima(data_path: str, max_p: int, max_d: int, max_q: int, seasonal
             df = pd.read_excel(data_path, engine='openpyxl')
         except Exception as e:
             raise ValueError(f"Error reading Excel file: {e}") from e
-            
-    value_column = df.columns[1] # Assuming second column is the value column
+
+    # set first column as datetime index
+    df.iloc[:, 0] = pd.to_datetime(df.iloc[:, 0])
+    df.set_index(df.columns[0], inplace=True)        
+    value_column = df.columns[0:] # Assuming second column is the value column
     fitting_results = arima_model.fit(df, value_column, max_p, max_d, max_q, seasonal)
     return json.dumps(fitting_results, default=str, indent=2)
 

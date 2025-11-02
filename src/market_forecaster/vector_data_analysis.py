@@ -44,9 +44,7 @@ class VectorTimeSeriesAnalyzer:
             if len(value_columns) < 2:
                 return {"error": "Vector analysis requires at least 2 time series"}
             
-            # Extract data
-            data = df[value_columns].dropna()
-            
+            data = df[value_columns]
             if len(data) < max_lags + 5:
                 return {"error": f"Insufficient data points (need at least {max_lags + 5})"}
             
@@ -143,13 +141,13 @@ class VectorTimeSeriesAnalyzer:
                 "adf_test": {
                     "statistic": float(adf_result[0]),
                     "p_value": float(adf_result[1]),
-                    "critical_values": {f"level_{k}": float(v) for k, v in adf_result[4].items()},
+                    "critical_values": {f"level_{str(k)}": float(v) for k, v in adf_result[4].items()},
                     "is_stationary": adf_result[1] < 0.05
                 },
                 "kpss_test": {
                     "statistic": float(kpss_result[0]) if not np.isnan(kpss_result[0]) else None,
                     "p_value": float(kpss_result[1]) if not np.isnan(kpss_result[1]) else None,
-                    "critical_values": {f"level_{k}": float(v) for k, v in kpss_result[3].items()} if kpss_result[3] else {},
+                    "critical_values": {f"level_{str(k)}": float(v) for k, v in kpss_result[3].items()} if kpss_result[3] else {},
                     "is_stationary": kpss_result[1] > 0.05 if not np.isnan(kpss_result[1]) else None
                 },
                 "conclusion": self._stationarity_conclusion(adf_result[1], kpss_result[1])

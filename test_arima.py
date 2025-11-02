@@ -17,33 +17,6 @@ sys.path.append('src')
 from market_forecaster.data_analysis import TimeSeriesAnalyzer
 from market_forecaster.arima_model import ARIMAModel
 
-def create_sample_data(save_to_csv=False):
-    """Create sample time series data for testing."""
-    # Generate sample data with trend and seasonality
-    dates = pd.date_range(start='2020-01-01', end='2023-12-31', freq='D')
-    
-    # Create trend and seasonal components
-    trend = np.linspace(100, 200, len(dates))
-    seasonal = 10 * np.sin(2 * np.pi * np.arange(len(dates)) / 365.25)
-    noise = np.random.normal(0, 5, len(dates))
-    
-    # Combine components
-    values = trend + seasonal + noise
-    
-    # Create DataFrame
-    df = pd.DataFrame({
-        'date': dates,
-        'value': values
-    })
-    
-    # Optionally save to CSV for testing
-    if save_to_csv:
-        test_csv_path = 'data/test_sample.csv'
-        os.makedirs('data', exist_ok=True)
-        df.to_csv(test_csv_path, index=False)
-        print(f"Sample data saved to {test_csv_path}")
-    
-    return df
 
 def test_time_series_analyzer():
     """Test the TimeSeriesAnalyzer class."""
@@ -51,14 +24,18 @@ def test_time_series_analyzer():
     print("Testing TimeSeriesAnalyzer...")
     print("="*60)
     
-    # Create sample data
-    df = create_sample_data()
+    # Read data from CSV
+    df = pd.read_csv('data/dataframes_single.csv', encoding='gbk')
     
     # Initialize analyzer
     analyzer = TimeSeriesAnalyzer()
     
+    # set first column as datetime index
+    df.iloc[:, 0] = pd.to_datetime(df.iloc[:, 0])
+    df.set_index(df.columns[0], inplace=True)
     # Perform analysis
-    results = analyzer.analyze(df, 'value', frequency='D')
+    val_column = df.columns[0]  # Assuming second column is the value
+    results = analyzer.analyze(df, val_column, frequency='M')
     
     # Display results
     print("\n1. Basic Information:")
@@ -98,15 +75,20 @@ def test_arima_model():
     print("Testing ARIMAModel - Fitting...")
     print("="*60)
     
-    # Create sample data
-    df = create_sample_data()
+    # Read data from CSV
+    df = pd.read_csv('data/dataframes_single.csv', encoding='gbk')
     
     # Initialize ARIMA model
     arima = ARIMAModel()
+
+    # set first column as datetime index
+    df.iloc[:, 0] = pd.to_datetime(df.iloc[:, 0])
+    df.set_index(df.columns[0], inplace=True)
+    val_column = df.columns[0]  # Assuming second column is the value
     
     # Validate data
     print("\n1. Data Validation:")
-    validation = arima.validate_data(df, 'value')
+    validation = arima.validate_data(df, value_column=val_column)
     print(f"   Valid: {validation['valid']}")
     print(f"   Data points: {validation['data_points']}")
     print(f"   Missing values: {validation['missing_values']}")
@@ -117,7 +99,7 @@ def test_arima_model():
     
     # Fit ARIMA model
     print("\n2. Fitting ARIMA Model:")
-    fit_results = arima.fit(df, 'value', max_p=3, max_d=2, max_q=3, seasonal=False)
+    fit_results = arima.fit(df, value_column=val_column, max_p=3, max_d=2, max_q=3, seasonal=False)
     
     if fit_results.get('success'):
         print(f"   Model fitted successfully!")
@@ -141,9 +123,13 @@ def test_arima_forecast():
     print("="*60)
     
     # First fit a model
-    df = create_sample_data()
+    df = pd.read_csv('data/dataframes_single.csv', encoding='gbk')
+    # set first column as datetime index
+    df.iloc[:, 0] = pd.to_datetime(df.iloc[:, 0])
+    df.set_index(df.columns[0], inplace=True)
+    val_column = df.columns[0]  # Assuming second column is the value
     arima = ARIMAModel()
-    fit_results = arima.fit(df, 'value', max_p=3, max_d=2, max_q=3, seasonal=False)
+    fit_results = arima.fit(df, value_column=val_column, max_p=3, max_d=2, max_q=3, seasonal=False)
     
     if not fit_results.get('success'):
         print(f"Model fitting failed: {fit_results.get('error')}")
@@ -153,7 +139,7 @@ def test_arima_forecast():
     
     # Generate forecast
     print("\n1. Generating 30-day Forecast:")
-    forecast_results = arima.forecast(periods=30, confidence_level=0.95)
+    forecast_results = arima.forecast(periods=6, confidence_level=0.95)
     
     if forecast_results.get('success'):
         print(f"   Forecast generated successfully!")
@@ -222,43 +208,6 @@ def test_seasonal_arima():
     
     print("\n" + "="*60 + "\n")
 
-def test_csv_workflow():
-    """Test the complete workflow with CSV file."""
-    print("="*60)
-    print("Testing Complete CSV Workflow...")
-    print("="*60)
-    
-    # Create and save sample data
-    csv_path = 'data/test_sample.csv'
-    df = create_sample_data(save_to_csv=True)
-    
-    # Load from CSV
-    print(f"\n1. Loading data from {csv_path}")
-    df_loaded = pd.read_csv(csv_path)
-    print(f"   Loaded {len(df_loaded)} records")
-    
-    # Analyze
-    print("\n2. Running Analysis...")
-    analyzer = TimeSeriesAnalyzer()
-    analysis_results = analyzer.analyze(df_loaded, 'value', frequency='D')
-    print(f"   Analysis completed: {analysis_results['basic_info']['data_points']} data points analyzed")
-    
-    # Fit ARIMA
-    print("\n3. Fitting ARIMA Model...")
-    arima = ARIMAModel()
-    fit_results = arima.fit(df_loaded, 'value', max_p=3, max_d=2, max_q=3, seasonal=False)
-    if fit_results.get('success'):
-        print(f"   Model: ARIMA{fit_results['model_params']['order']}")
-        print(f"   AIC: {fit_results['model_params']['aic']:.2f}")
-    
-    # Forecast
-    print("\n4. Generating Forecast...")
-    forecast_results = arima.forecast(periods=30)
-    if forecast_results.get('success'):
-        print(f"   30-period forecast generated")
-        print(f"   Mean forecast: {forecast_results['forecast_summary']['mean_forecast']:.2f}")
-    
-    print("\n" + "="*60 + "\n")
 
 def main():
     """Run all tests."""
@@ -278,9 +227,6 @@ def main():
         
         # Test 4: Seasonal ARIMA
         test_seasonal_arima()
-        
-        # Test 5: Complete CSV Workflow
-        test_csv_workflow()
         
         print("="*60)
         print("ALL TESTS COMPLETED SUCCESSFULLY!")

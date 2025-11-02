@@ -73,6 +73,8 @@ class TimeSeriesAnalyzer:
     def _get_basic_info(self, df: pd.DataFrame, value_column: str) -> Dict[str, Any]:
         """Get basic information about the time series."""
         series = df[value_column]
+
+        print(df.iloc[0].name)
         
         return {
             "data_points": len(series),
@@ -134,6 +136,9 @@ class TimeSeriesAnalyzer:
     
     def _analyze_acf_pacf(self, series: pd.Series, nlags: int = 40) -> Dict[str, Any]:
         """Analyze ACF and PACF patterns."""
+        # Calculate dynamic nlags based on series length
+        max_nlags = min(40, int(len(series) * 0.4))  # Use 40% of series length, max 40 lags
+        nlags = max(1, max_nlags)  # Ensure at least 1 lag
         # Calculate ACF and PACF
         acf_values = acf(series.dropna(), nlags=nlags, fft=True)
         pacf_values = pacf(series.dropna(), nlags=nlags, method='ols')
@@ -207,8 +212,17 @@ class TimeSeriesAnalyzer:
                     # Create a dummy datetime index
                     df.index = pd.date_range(start='2020-01-01', periods=len(df), freq=frequency)
             
+            # Calculate appropriate period based on data length
+            n_obs = len(df)
+            if n_obs < 4:
+                period = 2
+            elif n_obs < 24:
+                period = max(2, n_obs // 3)  # Use 1/3 of data length as period
+            else:
+                period = 12  # Default period
+            
             # Perform decomposition
-            decomposition = seasonal_decompose(df[value_column].dropna(), model='additive', period=12)
+            decomposition = seasonal_decompose(df[value_column].dropna(), model='additive', period=period)
             
             return {
                 "trend": decomposition.trend.dropna().tolist(),
