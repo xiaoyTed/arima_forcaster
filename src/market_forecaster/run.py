@@ -34,6 +34,8 @@ import json
 from .script_runner import ScriptRunner
 from .data_analysis import TimeSeriesAnalyzer
 from .arima_model import ARIMAModel
+from .vector_arima_model import VectorARIMAModel
+from .vector_data_analysis import VectorTimeSeriesAnalyzer
 from .daily_logger import create_daily_logger
 
 logger = create_daily_logger(name="server", log_dir="logs", level=logging.DEBUG, max_days=30)
@@ -80,7 +82,7 @@ Please follow these steps carefully:
 
 2. Explore the dataset. Use analysis tool to provide a brief summary of its time series features.like frequency, trend, seasonality, etc.
 
-3. To do parameter selection for ARIMA model, use arima_fitter tool to fit the model.
+3. To do parameter selection for ARIMA model, use arima_fitter tool to fit the model. Make sure to use the analysis results to guide the parameter selection.
 
 4. if necessary, request by user, or you think it's helpful for forecasting, list 5 questions related to the analysis topic, and evaluate each question against the following criteria:
 
@@ -106,8 +108,11 @@ class DataExplorationTools(str, Enum):
     LOAD_CSV = "load_csv"
     RUN_SCRIPT = "run_script"
     ANALYSIS = "analysis"
+    VECTOR_ANALYSIS = "vector_analysis"
     ARIMA_FITTER = "arima_fitter"
     ARIMA_FORECAST = "arima_forecast"
+    VECTOR_ARIMA_FITTER = "vector_arima_fitter"
+    VECTOR_ARIMA_FORECAST = "vector_arima_forecast"
 
 LOAD_CSV_TOOL_DESCRIPTION = """
 Load CSV File Tool
@@ -164,6 +169,41 @@ class ArimaForecast(BaseModel):
     periods: int = 6
     confidence_level: float = 0.85
 
+Vector_Analysis_TOOL_DESCRIPTION = """
+Vector Time Series Analysis Tool
+
+Purpose:
+Analyze vector time series data using kpss, coint_johansen, and stationarity tests. Use this tool to do parmameter selection for vector time series forecasting models.
+"""
+class VectorAnalysis(BaseModel):
+    data_path: str
+    frequency: str = 'M'
+
+Vector_Arima_Fitter_TOOL_DESCRIPTION = """
+Fit Vector ARIMA model with parameter from vector time series analysis tool.
+
+Args description:
+- data_path: The path to the csv file
+- value_columns: The columns to fit the model
+- order: The order of the model
+- use_var: Whether to use VAR model
+"""
+class VectorArimaFitter(BaseModel):
+    data_path: str
+    value_columns: List[str]
+    order: tuple[int, int]
+    use_var: bool = False
+
+Vector_Arima_Forecast_TOOL_DESCRIPTION = """
+Generate forecasts using fitted Vector ARIMA model
+
+Args description:
+- periods: The number of periods to forecast
+- confidence_level: The confidence level for the forecast
+"""
+class VectorArimaForecast(BaseModel):
+    periods: int = 6
+    confidence_level: float = 0.85
 
 RUN_SCRIPT_TOOL_DESCRIPTION = """
 Python Script Execution Tool
@@ -187,7 +227,9 @@ class RunScript(BaseModel):
 
 script_runner = ScriptRunner()
 analyzer = TimeSeriesAnalyzer()
+vector_analyzer = VectorTimeSeriesAnalyzer()
 arima_model = ARIMAModel()
+vector_arima_model = VectorARIMAModel()
 
 
 async def analyze_time_series(data_path: str, frequency:str = 'M') -> str:
@@ -220,6 +262,59 @@ async def analyze_time_series(data_path: str, frequency:str = 'M') -> str:
     results_json = json.dumps(analysis_results, default=str, indent=2)
     return results_json
 
+async def analyze_vector_time_series(data_path: str, frequency:str = 'M') -> str:
+    """Analyze vector time series data and return analysis results."""
+    global vector_analyzer
+
+    if data_path.endswith('.csv'):
+        try:
+            df = pd.read_csv(data_path)
+        except UnicodeDecodeError:
+            df = pd.read_csv(data_path, encoding='gbk')
+        except Exception as e:
+            raise ValueError(f"Error reading CSV file: {e}") from e
+    elif data_path.endswith('.xls'):
+        try:
+            df = pd.read_excel(data_path, engine='xlrd')
+        except Exception as e:
+            raise ValueError(f"Error reading Excel file: {e}") from e
+    elif data_path.endswith('.xlsx'):
+        try:
+            df = pd.read_excel(data_path, engine='openpyxl')
+        except Exception as e:
+            raise ValueError(f"Error reading Excel file: {e}") from e
+
+    value_columns = df.columns[1:]
+    analysis_results = vector_analyzer.analyze(df, value_columns, frequency)
+    return json.dumps(analysis_results, default=str, indent=2)
+
+async def fit_vector_arima(data_path: str, value_columns: List[str], order: tuple[int, int] = None, use_var: bool = False) -> str:
+    """Fit vector ARIMA model and return fitting results."""
+    global vector_arima_model
+    if data_path.endswith('.csv'):
+        try:
+            df = pd.read_csv(data_path)
+        except UnicodeDecodeError:
+            df = pd.read_csv(data_path, encoding='gbk')
+        except Exception as e:
+            raise ValueError(f"Error reading CSV file: {e}") from e
+    elif data_path.endswith('.xls'):
+        try:
+            df = pd.read_excel(data_path, engine='xlrd')
+        except Exception as e:
+            raise ValueError(f"Error reading Excel file: {e}") from e
+    elif data_path.endswith('.xlsx'):
+        try:
+            df = pd.read_excel(data_path, engine='openpyxl')
+        except Exception as e:
+            raise ValueError(f"Error reading Excel file: {e}") from e
+
+    value_columns = df.columns[1:]
+    max_p = 5
+    fitting_results = vector_arima_model.fit(df, value_columns, order, max_p, use_var)
+    return json.dumps(fitting_results, default=str, indent=2)
+
+
 async def fit_arima(data_path: str, max_p: int, max_d: int, max_q: int, seasonal: bool) -> str:
     """Fit ARIMA model and return fitting results."""
     global arima_model
@@ -250,6 +345,12 @@ async def forecast_arima(periods: int, confidence_level: float = 0.95) -> str:
     """Forecast time series data using fitted ARIMA model and return forecast results."""
     global arima_model
     forecast_results = arima_model.forecast(periods, confidence_level)
+    return json.dumps(forecast_results, default=str, indent=2)
+    
+async def forecast_vector_arima(periods: int, confidence_level: float = 0.95) -> str:
+    """Forecast vector time series data using fitted ARIMA model and return forecast results."""
+    global vector_arima_model
+    forecast_results = vector_arima_model.forecast(periods, confidence_level)
     return json.dumps(forecast_results, default=str, indent=2)
 
 ### MCP Server Definition
@@ -361,7 +462,22 @@ async def main():
                 name=DataExplorationTools.ARIMA_FORECAST,
                 description=Arima_Forecast_TOOL_DESCRIPTION,
                 inputSchema=ArimaForecast.model_json_schema(),
-            )
+            ),
+            Tool(
+                name=DataExplorationTools.VECTOR_ANALYSIS,
+                description=Vector_Analysis_TOOL_DESCRIPTION,
+                inputSchema=VectorAnalysis.model_json_schema(),
+            ),
+            Tool(
+                name=DataExplorationTools.VECTOR_ARIMA_FITTER,
+                description=Vector_Arima_Fitter_TOOL_DESCRIPTION,
+                inputSchema=VectorArimaFitter.model_json_schema(),
+            ),
+            Tool(
+                name=DataExplorationTools.VECTOR_ARIMA_FORECAST,
+                description=Vector_Arima_Forecast_TOOL_DESCRIPTION,
+                inputSchema=VectorArimaForecast.model_json_schema(),
+            ),
         ]
 
     @server.call_tool()
@@ -407,6 +523,23 @@ async def main():
             periods = arguments.get("periods")
             confidence_level = arguments.get("confidence_level")
             result_json = await forecast_arima(periods, confidence_level)
+            return [TextContent(type="text", text=result_json)]
+        elif name == DataExplorationTools.VECTOR_ANALYSIS:
+            data_path = arguments.get("data_path")
+            frequency = arguments.get("frequency")
+            result_json = await analyze_vector_time_series(data_path, frequency)
+            return [TextContent(type="text", text=result_json)]
+        elif name == DataExplorationTools.VECTOR_ARIMA_FITTER:
+            data_path = arguments.get("data_path")
+            value_columns = arguments.get("value_columns")
+            order = arguments.get("order")
+            use_var = arguments.get("use_var")
+            result_json = await fit_vector_arima(data_path, value_columns, order, use_var)
+            return [TextContent(type="text", text=result_json)]
+        elif name == DataExplorationTools.VECTOR_ARIMA_FORECAST:
+            periods = arguments.get("periods")
+            confidence_level = arguments.get("confidence_level")
+            result_json = await forecast_vector_arima(periods, confidence_level)
             return [TextContent(type="text", text=result_json)]
         else:
             raise McpError(f"Unknown tool: {name}")
