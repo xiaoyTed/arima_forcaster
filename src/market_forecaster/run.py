@@ -284,6 +284,8 @@ async def analyze_vector_time_series(data_path: str, frequency:str = 'M') -> str
     df.iloc[:, 0] = pd.to_datetime(df.iloc[:, 0])
     df.set_index(df.columns[0], inplace=True)
     value_columns = df.columns[0:]
+    # set all value columns to float
+    df[value_columns] = df[value_columns].astype(float)
     analysis_results = vector_analyzer.analyze(df, value_columns, frequency)
     return json.dumps(analysis_results, default=str, indent=2)
 
