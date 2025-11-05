@@ -343,13 +343,36 @@ async def fit_arima(data_path: str, max_p: int, max_d: int, max_q: int, seasonal
     # set first column as datetime index
     df.iloc[:, 0] = pd.to_datetime(df.iloc[:, 0])
     df.set_index(df.columns[0], inplace=True)        
-    value_column = df.columns[0:] # Assuming second column is the value column
+    value_column = df.columns[0]  # Fix: use string, not Index slice
     fitting_results = arima_model.fit(df, value_column, max_p, max_d, max_q, seasonal)
+    
+    # Auto-save the model after fitting
+    if fitting_results.get("success"):
+        save_result = arima_model.save_model("fitted_arima_model.pkl")
+        fitting_results["model_saved"] = save_result.get("success", False)
+        if save_result.get("success"):
+            logger.info("ARIMA model fitted and saved to disk")
+        else:
+            logger.warning(f"Model fitted but save failed: {save_result.get('error')}")
+    
     return json.dumps(fitting_results, default=str, indent=2)
 
 async def forecast_arima(periods: int, confidence_level: float = 0.95) -> str:
     """Forecast time series data using fitted ARIMA model and return forecast results."""
     global arima_model
+    
+    # Auto-load the model if not fitted in memory
+    if not arima_model.is_fitted:
+        logger.info("Model not in memory, attempting to load from disk...")
+        load_result = arima_model.load_model("fitted_arima_model.pkl")
+        if not load_result.get("success"):
+            return json.dumps({
+                "success": False,
+                "error": "Model not fitted and could not load from disk. Please fit the model first.",
+                "details": load_result.get("error")
+            }, default=str, indent=2)
+        logger.info("Model loaded successfully from disk")
+    
     forecast_results = arima_model.forecast(periods, confidence_level)
     return json.dumps(forecast_results, default=str, indent=2)
     

@@ -14,6 +14,8 @@ import warnings
 from typing import Dict, Any, Optional, Tuple
 import json
 from datetime import datetime, timedelta
+import pickle
+import os
 
 warnings.filterwarnings('ignore')
 
@@ -301,6 +303,62 @@ class ARIMAModel:
         self.model_metrics = {}
         self.is_fitted = False
         self.last_forecast = None
+    
+    def save_model(self, filepath: str = "fitted_arima_model.pkl") -> Dict[str, Any]:
+        """Save the fitted model to disk."""
+        if not self.is_fitted or not self.fitted_model:
+            return {"success": False, "error": "No fitted model to save"}
+        
+        try:
+            model_data = {
+                'fitted_model': self.fitted_model,
+                'model_params': self.model_params,
+                'model_metrics': self.model_metrics,
+                'last_forecast': self.last_forecast
+            }
+            
+            with open(filepath, 'wb') as f:
+                pickle.dump(model_data, f)
+            
+            return {
+                "success": True,
+                "filepath": filepath,
+                "message": "Model saved successfully"
+            }
+        except Exception as e:
+            return {
+                "success": False,
+                "error": f"Failed to save model: {str(e)}"
+            }
+    
+    def load_model(self, filepath: str = "fitted_arima_model.pkl") -> Dict[str, Any]:
+        """Load a fitted model from disk."""
+        try:
+            if not os.path.exists(filepath):
+                return {
+                    "success": False,
+                    "error": f"Model file not found: {filepath}"
+                }
+            
+            with open(filepath, 'rb') as f:
+                model_data = pickle.load(f)
+            
+            self.fitted_model = model_data['fitted_model']
+            self.model_params = model_data['model_params']
+            self.model_metrics = model_data['model_metrics']
+            self.last_forecast = model_data.get('last_forecast')
+            self.is_fitted = True
+            
+            return {
+                "success": True,
+                "message": "Model loaded successfully",
+                "model_params": self.model_params
+            }
+        except Exception as e:
+            return {
+                "success": False,
+                "error": f"Failed to load model: {str(e)}"
+            }
     
     def validate_data(self, df: pd.DataFrame, value_column: str) -> Dict[str, Any]:
         """Validate input data for ARIMA modeling."""
