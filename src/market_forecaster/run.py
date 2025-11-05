@@ -38,7 +38,7 @@ from .vector_arima_model import VectorARIMAModel
 from .vector_data_analysis import VectorTimeSeriesAnalyzer
 from .daily_logger import create_daily_logger
 
-logger = create_daily_logger(name="server", log_dir="logs", level=logging.DEBUG, max_days=30)
+logger = create_daily_logger(name="arima_run", log_dir="logs", level=logging.DEBUG, max_days=30)
 
 ### Prompt templates
 class DataExplorationPrompts(str, Enum):

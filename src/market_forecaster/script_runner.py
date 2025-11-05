@@ -8,7 +8,7 @@ import sys
 import os
 
 from .daily_logger import create_daily_logger
-logger = create_daily_logger(name="script_runner", log_dir="logs", level="DEBUG", max_days=7)
+logger = create_daily_logger(name="arima_script", log_dir="logs", level="DEBUG", max_days=7)
 
 
 ### Python (Pandas, NumPy, SciPy) Script Runner

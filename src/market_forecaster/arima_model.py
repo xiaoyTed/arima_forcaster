@@ -17,6 +17,9 @@ from datetime import datetime, timedelta
 import pickle
 import os
 
+from .daily_logger import create_daily_logger
+logger = create_daily_logger(name="arima_model", log_dir="logs", level="DEBUG", max_days=7)
+
 warnings.filterwarnings('ignore')
 
 class ARIMAModel:
@@ -198,18 +201,22 @@ class ARIMAModel:
         except Exception as e:
             return {"error": f"Parameter significance check failed: {str(e)}"}
     
-    def forecast(self, periods: int, confidence_level: float = 0.95) -> Dict[str, Any]:
+    def forecast(self, periods: int, confidence_level: float = 0.95, frequency: str = 'M') -> Dict[str, Any]:
         """
         Generate forecasts using the fitted ARIMA model.
         
         Args:
             periods: Number of periods to forecast
             confidence_level: Confidence level for prediction intervals
+            frequency: Frequency for forecast dates (default: 'M' for monthly).
+                      Common options: 'D' (daily), 'W' (weekly), 'M' (month end),
+                      'MS' (month start), 'Q' (quarter end), 'Y' (year end)
             
         Returns:
             Dictionary containing forecast results
         """
         if not self.is_fitted or not self.fitted_model:
+            logger.error("Model not fitted. Please fit the model first.")
             return {"error": "Model not fitted. Please fit the model first."}
         
         try:
@@ -230,7 +237,7 @@ class ARIMAModel:
                     if hasattr(last_date, 'freq') and last_date.freq:
                         freq = last_date.freq
                     else:
-                        freq = 'D'  # Default to daily
+                        freq = frequency  # Use provided frequency parameter
                     
                     forecast_dates = pd.date_range(
                         start=last_date + pd.tseries.frequencies.to_offset(freq),
@@ -258,8 +265,11 @@ class ARIMAModel:
                 "forecast_data": forecast_data,
                 "periods": periods,
                 "confidence_level": confidence_level,
+                "frequency": frequency,
                 "forecast_timestamp": datetime.now().isoformat()
             }
+
+            logger.debug(f"Forecast generated for {periods} periods with frequency {frequency} and confidence level {confidence_level}")
             
             return {
                 "success": True,
@@ -272,6 +282,7 @@ class ARIMAModel:
                 "forecast_summary": {
                     "periods": periods,
                     "confidence_level": confidence_level,
+                    "frequency": frequency,
                     "mean_forecast": float(forecast_mean.mean()),
                     "forecast_std": float(forecast_mean.std())
                 }
@@ -320,6 +331,7 @@ class ARIMAModel:
             with open(filepath, 'wb') as f:
                 pickle.dump(model_data, f)
             
+            logger.debug(f"Model saved to {filepath}")
             return {
                 "success": True,
                 "filepath": filepath,
@@ -343,6 +355,8 @@ class ARIMAModel:
             with open(filepath, 'rb') as f:
                 model_data = pickle.load(f)
             
+            logger.debug(f"Model loaded from {filepath}")
+
             self.fitted_model = model_data['fitted_model']
             self.model_params = model_data['model_params']
             self.model_metrics = model_data['model_metrics']
