@@ -22,7 +22,7 @@ def test_vector_time_series_analyzer():
     print("="*60)
     
     # Load actual data from CSV
-    df = pd.read_csv('data/dataframes_mulity.csv', encoding='gbk')
+    df = pd.read_csv('data/dataframes_multi.csv')
     
     df.iloc[:, 0] = pd.to_datetime(df.iloc[:, 0])
     df.set_index(df.columns[0], inplace=True)
@@ -67,7 +67,7 @@ def test_vector_arima_model():
     print("="*60)
     
     # Load actual data from CSV
-    df = pd.read_csv('data/dataframes_mulity.csv', encoding='gbk')
+    df = pd.read_csv('data/dataframes_multi.csv', encoding='gbk')
     
     # Convert date column to datetime and set as index
     df['year_month_code'] = pd.to_datetime(df['year_month_code'])

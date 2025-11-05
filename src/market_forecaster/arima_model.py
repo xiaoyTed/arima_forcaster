@@ -227,27 +227,12 @@ class ARIMAModel:
             
             # Create forecast dates
             last_date = self.fitted_model.data.dates[-1] if hasattr(self.fitted_model.data, 'dates') and self.fitted_model.data.dates is not None else None
-            if last_date is None:
-                # Fallback to simple integer indexing
-                forecast_dates = list(range(len(self.fitted_model.fittedvalues), 
-                                         len(self.fitted_model.fittedvalues) + periods))
-            else:
-                # Generate proper dates
-                try:
-                    if hasattr(last_date, 'freq') and last_date.freq:
-                        freq = last_date.freq
-                    else:
-                        freq = frequency  # Use provided frequency parameter
-                    
-                    forecast_dates = pd.date_range(
-                        start=last_date + pd.tseries.frequencies.to_offset(freq),
-                        periods=periods,
-                        freq=freq
-                    )
-                except Exception:
-                    # Fallback to integer indexing if date generation fails
-                    forecast_dates = list(range(len(self.fitted_model.fittedvalues), 
-                                             len(self.fitted_model.fittedvalues) + periods))
+            forecast_dates = pd.date_range(
+                start=last_date + pd.tseries.frequencies.to_offset(frequency),
+                periods=periods,
+                freq=frequency
+            )
+
             
             # Prepare forecast data
             forecast_data = []

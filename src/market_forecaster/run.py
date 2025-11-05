@@ -158,10 +158,12 @@ Generate forecasts using fitted ARIMA model
 Args description:
 - periods: The number of periods to forecast
 - confidence_level: The confidence level for the forecast
+- frequency: The frequency for time series data (D, M, Y, etc.)
 """
 class ArimaForecast(BaseModel):
     periods: int = 6
     confidence_level: float = 0.85
+    frequency: str = 'M'
 
 Vector_Analysis_TOOL_DESCRIPTION = """
 Vector Time Series Analysis Tool
@@ -194,10 +196,12 @@ Generate forecasts using fitted Vector ARIMA model
 Args description:
 - periods: The number of periods to forecast
 - confidence_level: The confidence level for the forecast
+- frequency: The frequency for time series data (D, M, Y, etc.)
 """
 class VectorArimaForecast(BaseModel):
     periods: int = 6
     confidence_level: float = 0.85
+    frequency: str = 'M'
 
 RUN_SCRIPT_TOOL_DESCRIPTION = """
 Python Script Execution Tool
@@ -357,7 +361,7 @@ async def fit_arima(data_path: str, max_p: int, max_d: int, max_q: int, seasonal
     
     return json.dumps(fitting_results, default=str, indent=2)
 
-async def forecast_arima(periods: int, confidence_level: float = 0.95) -> str:
+async def forecast_arima(periods: int, confidence_level: float = 0.95, frequency: str = 'M') -> str:
     """Forecast time series data using fitted ARIMA model and return forecast results."""
     global arima_model
     
@@ -373,13 +377,13 @@ async def forecast_arima(periods: int, confidence_level: float = 0.95) -> str:
             }, default=str, indent=2)
         logger.info("Model loaded successfully from disk")
     
-    forecast_results = arima_model.forecast(periods, confidence_level)
+    forecast_results = arima_model.forecast(periods, confidence_level, frequency)
     return json.dumps(forecast_results, default=str, indent=2)
     
-async def forecast_vector_arima(periods: int, confidence_level: float = 0.95) -> str:
+async def forecast_vector_arima(periods: int, confidence_level: float = 0.95, frequency: str = 'M') -> str:
     """Forecast vector time series data using fitted ARIMA model and return forecast results."""
     global vector_arima_model
-    forecast_results = vector_arima_model.forecast(periods, confidence_level)
+    forecast_results = vector_arima_model.forecast(periods, confidence_level, frequency)
     return json.dumps(forecast_results, default=str, indent=2)
 
 ### MCP Server Definition
@@ -551,7 +555,8 @@ async def main():
         elif name == DataExplorationTools.ARIMA_FORECAST:
             periods = arguments.get("periods")
             confidence_level = arguments.get("confidence_level")
-            result_json = await forecast_arima(periods, confidence_level)
+            frequency = arguments.get("frequency", "M")
+            result_json = await forecast_arima(periods, confidence_level, frequency)
             return [TextContent(type="text", text=result_json)]
         elif name == DataExplorationTools.VECTOR_ANALYSIS:
             data_path = arguments.get("data_path")
@@ -568,7 +573,8 @@ async def main():
         elif name == DataExplorationTools.VECTOR_ARIMA_FORECAST:
             periods = arguments.get("periods")
             confidence_level = arguments.get("confidence_level")
-            result_json = await forecast_vector_arima(periods, confidence_level)
+            frequency = arguments.get("frequency", "M")
+            result_json = await forecast_vector_arima(periods, confidence_level, frequency)
             return [TextContent(type="text", text=result_json)]
         else:
             raise McpError(f"Unknown tool: {name}")
