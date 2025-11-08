@@ -524,7 +524,7 @@ wheels = [
 
 [[package]]
 name = "market-forecaster"
-version = "0.4.2"
+version = "0.4.59"
 source = { editable = "." }
 dependencies = [
     { name = "matplotlib" },

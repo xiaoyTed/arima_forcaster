@@ -201,14 +201,14 @@ class ARIMAModel:
         except Exception as e:
             return {"error": f"Parameter significance check failed: {str(e)}"}
     
-    def forecast(self, periods: int, confidence_level: float = 0.95, frequency: str = 'M') -> Dict[str, Any]:
+    def forecast(self, periods: int, confidence_level: float = 0.95, frequency: str = 'MS') -> Dict[str, Any]:
         """
         Generate forecasts using the fitted ARIMA model.
         
         Args:
             periods: Number of periods to forecast
             confidence_level: Confidence level for prediction intervals
-            frequency: Frequency for forecast dates (default: 'M' for monthly).
+            frequency: Frequency for forecast dates (default: 'MS' for month start).
                       Common options: 'D' (daily), 'W' (weekly), 'M' (month end),
                       'MS' (month start), 'Q' (quarter end), 'Y' (year end)
             

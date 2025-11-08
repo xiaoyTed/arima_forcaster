@@ -147,9 +147,9 @@ Args description:
 """
 class ArimaFitter(BaseModel):
     csv_path: str
-    max_p: int
-    max_d: int
-    max_q: int
+    max_p: int = 1
+    max_d: int = 0
+    max_q: int = 0
     seasonal: bool
 
 Arima_Forecast_TOOL_DESCRIPTION = """
@@ -158,12 +158,12 @@ Generate forecasts using fitted ARIMA model
 Args description:
 - periods: The number of periods to forecast
 - confidence_level: The confidence level for the forecast
-- frequency: The frequency for time series data (D, M, Y, etc.)
+- frequency: The frequency for time series data (D, MS, Y, etc.)
 """
 class ArimaForecast(BaseModel):
     periods: int = 6
     confidence_level: float = 0.85
-    frequency: str = 'M'
+    frequency: str = 'MS'
 
 Vector_Analysis_TOOL_DESCRIPTION = """
 Vector Time Series Analysis Tool
@@ -173,7 +173,7 @@ Analyze vector time series data using kpss, coint_johansen, and stationarity tes
 """
 class VectorAnalysis(BaseModel):
     data_path: str
-    frequency: str = 'M'
+    frequency: str = 'MS'
 
 Vector_Arima_Fitter_TOOL_DESCRIPTION = """
 Fit Vector ARIMA model with parameter from vector time series analysis tool.
@@ -196,12 +196,12 @@ Generate forecasts using fitted Vector ARIMA model
 Args description:
 - periods: The number of periods to forecast
 - confidence_level: The confidence level for the forecast
-- frequency: The frequency for time series data (D, M, Y, etc.)
+- frequency: The frequency for time series data (D, MS, Y, etc.)
 """
 class VectorArimaForecast(BaseModel):
     periods: int = 6
     confidence_level: float = 0.85
-    frequency: str = 'M'
+    frequency: str = 'MS'
 
 RUN_SCRIPT_TOOL_DESCRIPTION = """
 Python Script Execution Tool
@@ -230,7 +230,7 @@ arima_model = ARIMAModel()
 vector_arima_model = VectorARIMAModel()
 
 
-async def analyze_time_series(data_path: str, frequency:str = 'M') -> str:
+async def analyze_time_series(data_path: str, frequency:str = 'MS') -> str:
     """Analyze time series data and return analysis results."""
     global analyzer
     
@@ -263,7 +263,7 @@ async def analyze_time_series(data_path: str, frequency:str = 'M') -> str:
     results_json = json.dumps(analysis_results, default=str, indent=2)
     return results_json
 
-async def analyze_vector_time_series(data_path: str, frequency:str = 'M') -> str:
+async def analyze_vector_time_series(data_path: str, frequency:str = 'MS') -> str:
     """Analyze vector time series data and return analysis results."""
     global vector_analyzer
 
@@ -322,7 +322,7 @@ async def fit_vector_arima(data_path: str, value_columns: List[str], order: tupl
     return json.dumps(fitting_results, default=str, indent=2)
 
 
-async def fit_arima(data_path: str, max_p: int, max_d: int, max_q: int, seasonal: bool) -> str:
+async def fit_arima(data_path: str, max_p: int, max_d: int, max_q: int, seasonal: bool, frequency: str = 'MS') -> str:
     """Fit ARIMA model and return fitting results."""
     global arima_model
 
@@ -361,7 +361,7 @@ async def fit_arima(data_path: str, max_p: int, max_d: int, max_q: int, seasonal
     
     return json.dumps(fitting_results, default=str, indent=2)
 
-async def forecast_arima(periods: int, confidence_level: float = 0.95, frequency: str = 'M') -> str:
+async def forecast_arima(periods: int, confidence_level: float = 0.95, frequency: str = 'MS') -> str:
     """Forecast time series data using fitted ARIMA model and return forecast results."""
     global arima_model
     
@@ -380,7 +380,7 @@ async def forecast_arima(periods: int, confidence_level: float = 0.95, frequency
     forecast_results = arima_model.forecast(periods, confidence_level, frequency)
     return json.dumps(forecast_results, default=str, indent=2)
     
-async def forecast_vector_arima(periods: int, confidence_level: float = 0.95, frequency: str = 'M') -> str:
+async def forecast_vector_arima(periods: int, confidence_level: float = 0.95, frequency: str = 'MS') -> str:
     """Forecast vector time series data using fitted ARIMA model and return forecast results."""
     global vector_arima_model
     forecast_results = vector_arima_model.forecast(periods, confidence_level, frequency)
