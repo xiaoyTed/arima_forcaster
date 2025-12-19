@@ -524,10 +524,9 @@ wheels = [
 
 [[package]]
 name = "market-forecaster"
-version = "0.4.59"
+version = "0.4.13"
 source = { editable = "." }
 dependencies = [
-    { name = "matplotlib" },
     { name = "mcp", extra = ["cli"] },
     { name = "numpy" },
     { name = "openpyxl" },
@@ -551,7 +550,6 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "black", marker = "extra == 'dev'", specifier = ">=23.0.0" },
-    { name = "matplotlib", specifier = ">=3.10.3" },
     { name = "mcp", extras = ["cli"], specifier = ">=1.7.1" },
     { name = "numpy", specifier = ">=1.24.0,<2.0.0" },
     { name = "openpyxl", specifier = ">=3.1.5" },

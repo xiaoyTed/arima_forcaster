@@ -45,7 +45,8 @@ class DailyLogger:
         formatter = logging.Formatter(format_string)
         
         # Create console handler
-        console_handler = logging.StreamHandler(sys.stdout)
+        # Use stderr for MCP servers to avoid interfering with JSONRPC messages on stdout
+        console_handler = logging.StreamHandler(sys.stderr)
         console_handler.setLevel(level)
         console_handler.setFormatter(formatter)
         self.logger.addHandler(console_handler)

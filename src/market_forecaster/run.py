@@ -1,5 +1,4 @@
 from enum import Enum
-import logging
 from typing import Optional, List
 
 ## import mcp server
@@ -23,12 +22,7 @@ from pydantic import BaseModel
 ## import common data analysis libraries
 import pandas as pd
 import numpy as np
-import scipy
-import sklearn
 import statsmodels.api as sm
-from io import StringIO
-import sys
-import os
 import json
 
 from .script_runner import ScriptRunner
@@ -38,7 +32,7 @@ from .vector_arima_model import VectorARIMAModel
 from .vector_data_analysis import VectorTimeSeriesAnalyzer
 from .daily_logger import create_daily_logger
 
-logger = create_daily_logger(name="arima_run", log_dir="logs", level=logging.DEBUG, max_days=30)
+logger = create_daily_logger(name="arima_run", log_dir="logs", level="INFO", max_days=30)
 
 ### Prompt templates
 class DataExplorationPrompts(str, Enum):
@@ -94,6 +88,9 @@ Please follow these steps carefully:
       - Outline the main steps the script will follow
 
 Please begin your analysis by loading the CSV file and providing an initial exploration of the dataset.
+
+## remark
+Do not plot any charts or graphs during the analysis and in the response to the user.
 """
 
 
@@ -523,6 +520,11 @@ async def main():
             df_name = arguments.get("df_name")
             try:
                 state = script_runner.load_csv(csv_path, df_name)
+                # Ensure state is a string
+                if state is None:
+                    state = f"Successfully loaded {csv_path} as '{df_name or f'df_{script_runner.df_count}'}'"
+                elif not isinstance(state, str):
+                    state = str(state)
                 return [TextContent(type="text", text=state)]
             except ValueError as ve:
                 raise McpError(str(ve)) from ve
@@ -531,10 +533,27 @@ async def main():
             script = arguments.get("script")
             save_to_memory = arguments.get("save_to_memory")
             try:
+                if not script:
+                    raise McpError("Script parameter is required")
                 output = script_runner.safe_eval(script, save_to_memory)
-                return [TextContent(type="text", text=f"print out result: {output}")]
+                # Ensure output is a string
+                if output is None:
+                    output = "Script executed successfully with no output"
+                elif not isinstance(output, str):
+                    output = str(output)
+                logger.debug(f"RUN_SCRIPT output type: {type(output)}, length: {len(output)}")
+                # Return output directly without extra prefix to avoid format issues
+                return [TextContent(type="text", text=output)]
             except ValueError as ve:
-                raise McpError(str(ve)) from ve
+                logger.error(f"ValueError in RUN_SCRIPT: {ve}", exc_info=True)
+                # Ensure error message is a proper string
+                error_msg = str(ve)
+                raise McpError(error_msg) from ve
+            except Exception as e:
+                logger.error(f"Unexpected error in RUN_SCRIPT: {type(e).__name__}: {e}", exc_info=True)
+                # Ensure error message is a proper string
+                error_msg = f"Error running script: {str(e)}"
+                raise McpError(error_msg) from e
         elif name == DataExplorationTools.ANALYSIS:
             csv_path = arguments.get("csv_path")
             frequency = arguments.get("frequency")

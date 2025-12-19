@@ -8,7 +8,7 @@ import sys
 import os
 
 from .daily_logger import create_daily_logger
-logger = create_daily_logger(name="arima_script", log_dir="logs", level="DEBUG", max_days=7)
+logger = create_daily_logger(name="arima_script", log_dir="logs", level="INFO", max_days=7)
 
 
 ### Python (Pandas, NumPy, SciPy) Script Runner
@@ -41,7 +41,11 @@ class ScriptRunner:
             except Exception as e:
                 raise ValueError(f"Error reading Excel file: {e}") from e
         
-        return f"Successfully loaded {csv_path} as '{df_name}'"
+        # Save to temp file, store the path, then read it back to verify
+        temp_name = "/tmp/arima_temp_file.csv"
+        self.data[df_name].to_csv(temp_name, index=False)
+
+        return f"Successfully loaded {csv_path} as '{df_name}'" 
 
 
     def safe_eval(self, script: str, save_to_memory: list[str] = []):
@@ -53,6 +57,11 @@ class ScriptRunner:
         logger.debug(f"Local dictionary for script execution: {local_dict}")
         logger.debug(f"Script to be executed: {script}")
         logger.debug(f"Dataframes to be saved: {save_to_memory}")
+
+        if not local_dict:
+            df_name = "df_1"         # Read from temp file
+            local_dict[df_name] = pd.read_csv("/tmp/arima_temp_file.csv")
+            logger.debug(f"Loaded '{df_name}' from temp file: /tmp/arima_temp_file.csv")
 
         # Step 2: Execute the script with DataFrames in the local namespace
         try:
@@ -83,8 +92,3 @@ class ScriptRunner:
 
         return output
         
-        # This return statement sends the captured output back to the LLM
-        # via the MCP protocol as a TextContent response
-        return [
-            TextContent(type="text", text=f"print out result: {output}")
-        ]
