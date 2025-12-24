@@ -74,7 +74,8 @@ class TimeSeriesAnalyzer:
         """Get basic information about the time series."""
         series = df[value_column]
 
-        print(df.iloc[0].name)
+        # Remove this line - it's printing to stdout which interferes with MCP protocol
+        # print(df.iloc[0].name)
         
         return {
             "data_points": len(series),
