@@ -30,9 +30,9 @@ from .data_analysis import TimeSeriesAnalyzer
 from .arima_model import ARIMAModel
 from .vector_arima_model import VectorARIMAModel
 from .vector_data_analysis import VectorTimeSeriesAnalyzer
-from .daily_logger import create_daily_logger
+from .daily_logger import DailyLogger
 
-logger = create_daily_logger(name="arima_run", log_dir="logs", level="INFO", max_days=30)
+logger = DailyLogger(name=str(__name__), save_name="arima_run")
 
 ### Prompt templates
 class DataExplorationPrompts(str, Enum):
@@ -213,6 +213,7 @@ Allowed Actions
 Prohibited Actions
 	1.	Overwriting Original DataFrames: Do not modify existing DataFrames to preserve their integrity for future tasks.
 	2.	Creating Charts: Chart generation is not permitted.
+    3.  Do not use any lib related to plotting or visualization.
 """
 
 class RunScript(BaseModel):
@@ -527,7 +528,12 @@ async def main():
                     state = str(state)
                 return [TextContent(type="text", text=state)]
             except ValueError as ve:
+                logger.error(f"ValueError in LOAD_CSV: {ve}")
                 raise McpError(str(ve)) from ve
+            except Exception as e:
+                logger.error(f"Error in LOAD_CSV: {type(e).__name__}: {e}")
+                error_msg = f"Error loading CSV file: {str(e)}"
+                raise McpError(error_msg) from e
             
         elif name == DataExplorationTools.RUN_SCRIPT:
             script = arguments.get("script")
@@ -545,56 +551,86 @@ async def main():
                 # Return output directly without extra prefix to avoid format issues
                 return [TextContent(type="text", text=output)]
             except ValueError as ve:
-                logger.error(f"ValueError in RUN_SCRIPT: {ve}", exc_info=True)
+                logger.error(f"ValueError in RUN_SCRIPT: {ve}")
                 # Ensure error message is a proper string
                 error_msg = str(ve)
                 raise McpError(error_msg) from ve
             except Exception as e:
-                logger.error(f"Unexpected error in RUN_SCRIPT: {type(e).__name__}: {e}", exc_info=True)
+                logger.error(f"Unexpected error in RUN_SCRIPT: {type(e).__name__}: {e}")
                 # Ensure error message is a proper string
                 error_msg = f"Error running script: {str(e)}"
                 raise McpError(error_msg) from e
         elif name == DataExplorationTools.ANALYSIS:
             csv_path = arguments.get("csv_path")
             frequency = arguments.get("frequency")
-            if not frequency:
-                result_json = await analyze_time_series(csv_path)
-                return [TextContent(type="text", text=result_json)]
-            else:
-                result_json = await analyze_time_series(csv_path, frequency)
-                return [TextContent(type="text", text=result_json)]
+            try:
+                if not frequency:
+                    result_json = await analyze_time_series(csv_path)
+                    return [TextContent(type="text", text=result_json)]
+                else:
+                    result_json = await analyze_time_series(csv_path, frequency)
+                    return [TextContent(type="text", text=result_json)]
+            except Exception as e:
+                logger.error(f"Error in ANALYSIS: {type(e).__name__}: {e}")
+                error_msg = f"Error analyzing time series: {str(e)}"
+                raise McpError(error_msg) from e
         elif name == DataExplorationTools.ARIMA_FITTER:
             csv_path = arguments.get("csv_path")
             max_p = arguments.get("max_p")
             max_d = arguments.get("max_d")
             max_q = arguments.get("max_q")
             seasonal = arguments.get("seasonal")
-            result_json = await fit_arima(csv_path, max_p, max_d, max_q, seasonal)
-            return [TextContent(type="text", text=result_json)]
+            try:
+                result_json = await fit_arima(csv_path, max_p, max_d, max_q, seasonal)
+                return [TextContent(type="text", text=result_json)]
+            except Exception as e:
+                logger.error(f"Error in ARIMA_FITTER: {type(e).__name__}: {e}")
+                error_msg = f"Error fitting ARIMA model: {str(e)}"
+                raise McpError(error_msg) from e
         elif name == DataExplorationTools.ARIMA_FORECAST:
             periods = arguments.get("periods")
             confidence_level = arguments.get("confidence_level")
             frequency = arguments.get("frequency", "M")
-            result_json = await forecast_arima(periods, confidence_level, frequency)
-            return [TextContent(type="text", text=result_json)]
+            try:
+                result_json = await forecast_arima(periods, confidence_level, frequency)
+                return [TextContent(type="text", text=result_json)]
+            except Exception as e:
+                logger.error(f"Error in ARIMA_FORECAST: {type(e).__name__}: {e}")
+                error_msg = f"Error forecasting with ARIMA model: {str(e)}"
+                raise McpError(error_msg) from e
         elif name == DataExplorationTools.VECTOR_ANALYSIS:
             data_path = arguments.get("data_path")
             frequency = arguments.get("frequency")
-            result_json = await analyze_vector_time_series(data_path, frequency)
-            return [TextContent(type="text", text=result_json)]
+            try:
+                result_json = await analyze_vector_time_series(data_path, frequency)
+                return [TextContent(type="text", text=result_json)]
+            except Exception as e:
+                logger.error(f"Error in VECTOR_ANALYSIS: {type(e).__name__}: {e}")
+                error_msg = f"Error analyzing vector time series: {str(e)}"
+                raise McpError(error_msg) from e
         elif name == DataExplorationTools.VECTOR_ARIMA_FITTER:
             data_path = arguments.get("data_path")
             value_columns = arguments.get("value_columns")
             order = arguments.get("order")
             use_var = arguments.get("use_var")
-            result_json = await fit_vector_arima(data_path, value_columns, order, use_var)
-            return [TextContent(type="text", text=result_json)]
+            try:
+                result_json = await fit_vector_arima(data_path, value_columns, order, use_var)
+                return [TextContent(type="text", text=result_json)]
+            except Exception as e:
+                logger.error(f"Error in VECTOR_ARIMA_FITTER: {type(e).__name__}: {e}")
+                error_msg = f"Error fitting Vector ARIMA model: {str(e)}"
+                raise McpError(error_msg) from e
         elif name == DataExplorationTools.VECTOR_ARIMA_FORECAST:
             periods = arguments.get("periods")
             confidence_level = arguments.get("confidence_level")
             frequency = arguments.get("frequency", "M")
-            result_json = await forecast_vector_arima(periods, confidence_level, frequency)
-            return [TextContent(type="text", text=result_json)]
+            try:
+                result_json = await forecast_vector_arima(periods, confidence_level, frequency)
+                return [TextContent(type="text", text=result_json)]
+            except Exception as e:
+                logger.error(f"Error in VECTOR_ARIMA_FORECAST: {type(e).__name__}: {e}")
+                error_msg = f"Error forecasting with Vector ARIMA model: {str(e)}"
+                raise McpError(error_msg) from e
         else:
             raise McpError(f"Unknown tool: {name}")
 

@@ -17,8 +17,8 @@ from datetime import datetime, timedelta
 import pickle
 import os
 
-from .daily_logger import create_daily_logger
-logger = create_daily_logger(name="arima_model", log_dir="logs", level="INFO", max_days=7)
+from .daily_logger import DailyLogger
+logger = DailyLogger(name=str(__name__), save_name="arima_run")
 
 warnings.filterwarnings('ignore')
 
