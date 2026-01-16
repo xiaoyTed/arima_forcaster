@@ -91,6 +91,7 @@ Please begin your analysis by loading the CSV file and providing an initial expl
 
 ## remark
 Do not plot any charts or graphs during the analysis and in the response to the user.
+STRICTLY PROHIBITED: Do NOT use matplotlib, pyplot, seaborn, plotly, or any plotting/visualization libraries. These libraries are not available and will cause errors. Use only pandas, numpy, scipy, sklearn, and statsmodels for data analysis.
 """
 
 
@@ -213,7 +214,20 @@ Allowed Actions
 Prohibited Actions
 	1.	Overwriting Original DataFrames: Do not modify existing DataFrames to preserve their integrity for future tasks.
 	2.	Creating Charts: Chart generation is not permitted.
-    3.  Do not use any lib related to plotting or visualization.
+    3.  STRICTLY PROHIBITED: Do NOT import or use matplotlib, pyplot, seaborn, plotly, bokeh, or any plotting/visualization libraries. These libraries are not available in the execution environment and will cause errors.
+    4.  Only use the following libraries: pandas (pd), numpy (np), scipy, sklearn, and statsmodels.
+
+Important Indexing Rules:
+- Use integer indices for arrays: arr[int(idx)] not arr[float_idx]
+- For pandas: use df.loc[row_label, col_label] for labels, df.iloc[int_row, int_col] for integer positions
+- Always convert float indices to integers: int(idx) or idx.astype(int) before indexing
+- Use loc[] for label-based indexing, iloc[] only with integer positions
+
+Important Datetime Rules:
+- Always convert to datetime before using strftime(): pd.to_datetime(value).strftime('%Y-%m-%d')
+- For Unix timestamps: pd.to_datetime(timestamp, unit='s')
+- For DataFrame columns: pd.to_datetime(df['col']).dt.strftime('%Y-%m-%d')
+- Never call .strftime() on integers or strings - convert to datetime first
 """
 
 class RunScript(BaseModel):

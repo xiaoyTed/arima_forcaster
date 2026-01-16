@@ -49,6 +49,28 @@ class ScriptRunner:
 
     def safe_eval(self, script: str, save_to_memory: list[str] = []):
         """safely run a script, return the result if valid, otherwise return the error message"""
+        # Step 0: Check for prohibited plotting libraries
+        prohibited_patterns = [
+            ('import matplotlib', 'matplotlib'),
+            ('from matplotlib', 'matplotlib'),
+            ('import pyplot', 'pyplot'),
+            ('from pyplot', 'pyplot'),
+            ('import plt', 'plt'),
+            ('import seaborn', 'seaborn'),
+            ('from seaborn', 'seaborn'),
+            ('import sns', 'sns'),
+            ('import plotly', 'plotly'),
+            ('from plotly', 'plotly'),
+            ('import bokeh', 'bokeh'),
+            ('from bokeh', 'bokeh'),
+            ('import ggplot', 'ggplot'),
+            ('from ggplot', 'ggplot'),
+        ]
+        script_lower = script.lower()
+        for pattern, lib_name in prohibited_patterns:
+            if pattern in script_lower:
+                raise ValueError(f"Prohibited library detected: {lib_name}. Plotting and visualization libraries (matplotlib, pyplot, seaborn, plotly, bokeh, etc.) are not allowed. Use only pandas, numpy, scipy, sklearn, and statsmodels.")
+        
         # Step 1: Extract all stored DataFrames and make them available to the script
         local_dict = {
             **{df_name: df for df_name, df in self.data.items()},
@@ -74,6 +96,43 @@ class ScriptRunner:
                 local_dict)
             # Get the captured text output
             std_out_script = stdout_capture.getvalue()
+        except (IndexError, TypeError, ValueError, AttributeError) as e:
+            error_msg = str(e)
+            # Check for the specific NumPy/Pandas indexing error
+            if "only integers, slices" in error_msg or "valid indices" in error_msg or "invalid index" in error_msg.lower():
+                helpful_msg = (
+                    f"INDEXING ERROR: {error_msg}\n\n"
+                    "FIX: Convert all array/DataFrame indices to integers before indexing.\n\n"
+                    "WRONG examples:\n"
+                    "- arr[index] where index is float (use: arr[int(index)])\n"
+                    "- df.iloc[col_name] (use: df.loc[col_name] for labels, or df.iloc[int_position] for positions)\n"
+                    "- df.iloc[float_idx, :] (use: df.iloc[int(float_idx), :])\n\n"
+                    "CORRECT examples:\n"
+                    "- arr[int(index)] or arr[index.astype(int)]\n"
+                    "- df.loc[row_label, col_label] for labels\n"
+                    "- df.iloc[int_row_idx, int_col_idx] for positions\n"
+                    "- df.iloc[int(row_idx), :]\n\n"
+                    "Always use: int() conversion for numpy arrays, loc[] for pandas labels, iloc[] with int for positions."
+                )
+                raise ValueError(helpful_msg) from e
+            # Check for datetime/strftime errors
+            elif "strftime" in error_msg or "strptime" in error_msg:
+                helpful_msg = (
+                    f"DATETIME ERROR: {error_msg}\n\n"
+                    "FIX: Convert integer/timestamp to datetime before using strftime() or strptime().\n\n"
+                    "WRONG examples:\n"
+                    "- timestamp.strftime('%Y-%m-%d') where timestamp is int (use: pd.to_datetime(timestamp).strftime('%Y-%m-%d'))\n"
+                    "- int_value.strftime('%Y-%m-%d') (use: pd.to_datetime(int_value, unit='s').strftime('%Y-%m-%d'))\n\n"
+                    "CORRECT examples:\n"
+                    "- pd.to_datetime(timestamp, unit='s').strftime('%Y-%m-%d') for Unix timestamp\n"
+                    "- pd.to_datetime(date_string).strftime('%Y-%m-%d') for date string\n"
+                    "- pd.to_datetime(df['date_column']).dt.strftime('%Y-%m-%d') for DataFrame column\n"
+                    "- For pandas datetime index: df.index.strftime('%Y-%m-%d')\n\n"
+                    "Always convert to datetime first: pd.to_datetime() before using .strftime()"
+                )
+                raise ValueError(helpful_msg) from e
+            else:
+                raise ValueError(f"Error in script: {error_msg}") from e
         except Exception as e:
             raise ValueError(f"Error running script: {str(e)}") from e
         finally:
