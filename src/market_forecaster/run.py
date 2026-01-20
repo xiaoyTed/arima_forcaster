@@ -334,7 +334,7 @@ async def fit_vector_arima(data_path: str, value_columns: List[str], order: tupl
     return json.dumps(fitting_results, default=str, indent=2)
 
 
-async def fit_arima(data_path: str, max_p: int, max_d: int, max_q: int, seasonal: bool, frequency: str = 'MS') -> str:
+async def fit_arima(id: str, data_path: str, max_p: int, max_d: int, max_q: int, seasonal: bool, frequency: str = 'MS') -> str:
     """Fit ARIMA model and return fitting results."""
     global arima_model
 
@@ -364,7 +364,7 @@ async def fit_arima(data_path: str, max_p: int, max_d: int, max_q: int, seasonal
     
     # Auto-save the model after fitting
     if fitting_results.get("success"):
-        save_result = arima_model.save_model("fitted_arima_model.pkl")
+        save_result = arima_model.save_model(f"fitted_arima_model_{id}.pkl")
         fitting_results["model_saved"] = save_result.get("success", False)
         if save_result.get("success"):
             logger.info("ARIMA model fitted and saved to disk")
@@ -373,14 +373,14 @@ async def fit_arima(data_path: str, max_p: int, max_d: int, max_q: int, seasonal
     
     return json.dumps(fitting_results, default=str, indent=2)
 
-async def forecast_arima(periods: int, confidence_level: float = 0.95, frequency: str = 'MS') -> str:
+async def forecast_arima(id: str, periods: int, confidence_level: float = 0.95, frequency: str = 'MS') -> str:
     """Forecast time series data using fitted ARIMA model and return forecast results."""
     global arima_model
     
     # Auto-load the model if not fitted in memory
     if not arima_model.is_fitted:
         logger.info("Model not in memory, attempting to load from disk...")
-        load_result = arima_model.load_model("fitted_arima_model.pkl")
+        load_result = arima_model.load_model(f"fitted_arima_model_{id}.pkl")
         if not load_result.get("success"):
             return json.dumps({
                 "success": False,
@@ -389,13 +389,24 @@ async def forecast_arima(periods: int, confidence_level: float = 0.95, frequency
             }, default=str, indent=2)
         logger.info("Model loaded successfully from disk")
     
-    forecast_results = arima_model.forecast(periods, confidence_level, frequency)
+    forecast_results = arima_model.forecast(f"fitted_arima_model_{id}.pkl", periods, confidence_level, frequency)
     return json.dumps(forecast_results, default=str, indent=2)
     
-async def forecast_vector_arima(periods: int, confidence_level: float = 0.95, frequency: str = 'MS') -> str:
+async def forecast_vector_arima(id: str, periods: int, confidence_level: float = 0.95, frequency: str = 'MS') -> str:
     """Forecast vector time series data using fitted ARIMA model and return forecast results."""
     global vector_arima_model
-    forecast_results = vector_arima_model.forecast(periods, confidence_level, frequency)
+
+    if not vector_arima_model.is_fitted:
+        logger.info("Model not in memory, attempting to load from disk...")
+        load_result = vector_arima_model.load_model(f"fitted_vector_arima_model_{id}.pkl")
+        if not load_result.get("success"):
+            return json.dumps({
+                "success": False,
+                "error": "Model not fitted and could not load from disk. Please fit the model first.",
+                "details": load_result.get("error")
+            }, default=str, indent=2)
+        logger.info("Model loaded successfully from disk")
+    forecast_results = vector_arima_model.forecast(f"fitted_vector_arima_model_{id}.pkl", periods, confidence_level, frequency)
     return json.dumps(forecast_results, default=str, indent=2)
 
 ### MCP Server Definition
