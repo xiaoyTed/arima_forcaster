@@ -177,12 +177,14 @@ Vector_Arima_Fitter_TOOL_DESCRIPTION = """
 Fit Vector ARIMA model with parameter from vector time series analysis tool.
 
 Args description:
+- id: The id input by user to identify the model
 - data_path: The path to the csv file
 - value_columns: The columns to fit the model
 - order: The order of the model
 - use_var: Whether to use VAR model
 """
 class VectorArimaFitter(BaseModel):
+    id: str
     data_path: str
     value_columns: List[str]
     order: tuple[int, int]
@@ -192,11 +194,13 @@ Vector_Arima_Forecast_TOOL_DESCRIPTION = """
 Generate forecasts using fitted Vector ARIMA model
 
 Args description:
+- id: The id input by user to identify the model
 - periods: The number of periods to forecast
 - confidence_level: The confidence level for the forecast
 - frequency: The frequency for time series data (D, MS, Y, etc.)
 """
 class VectorArimaForecast(BaseModel):
+    id: str
     periods: int = 6
     confidence_level: float = 0.85
     frequency: str = 'MS'
@@ -305,7 +309,7 @@ async def analyze_vector_time_series(data_path: str, frequency:str = 'MS') -> st
     analysis_results = vector_analyzer.analyze(df, value_columns, frequency)
     return json.dumps(analysis_results, default=str, indent=2)
 
-async def fit_vector_arima(data_path: str, value_columns: List[str], order: tuple[int, int] = None, use_var: bool = False) -> str:
+async def fit_vector_arima(id: str, data_path: str, value_columns: List[str], order: tuple[int, int] = None, use_var: bool = False) -> str:
     """Fit vector ARIMA model and return fitting results."""
     global vector_arima_model
     if data_path.endswith('.csv'):
@@ -330,7 +334,7 @@ async def fit_vector_arima(data_path: str, value_columns: List[str], order: tupl
     df.set_index(df.columns[0], inplace=True)
     value_columns = df.columns[0:]
     max_p = 5
-    fitting_results = vector_arima_model.fit(df, value_columns, order, max_p, use_var)
+    fitting_results = vector_arima_model.fit(id, df, value_columns, order, max_p, use_var)
     return json.dumps(fitting_results, default=str, indent=2)
 
 
@@ -389,7 +393,7 @@ async def forecast_arima(id: str, periods: int, confidence_level: float = 0.95, 
             }, default=str, indent=2)
         logger.info("Model loaded successfully from disk")
     
-    forecast_results = arima_model.forecast(f"fitted_arima_model_{id}.pkl", periods, confidence_level, frequency)
+    forecast_results = arima_model.forecast(periods, confidence_level, frequency)
     return json.dumps(forecast_results, default=str, indent=2)
     
 async def forecast_vector_arima(id: str, periods: int, confidence_level: float = 0.95, frequency: str = 'MS') -> str:
@@ -406,7 +410,7 @@ async def forecast_vector_arima(id: str, periods: int, confidence_level: float =
                 "details": load_result.get("error")
             }, default=str, indent=2)
         logger.info("Model loaded successfully from disk")
-    forecast_results = vector_arima_model.forecast(f"fitted_vector_arima_model_{id}.pkl", periods, confidence_level, frequency)
+    forecast_results = vector_arima_model.forecast(periods, confidence_level, frequency)
     return json.dumps(forecast_results, default=str, indent=2)
 
 ### MCP Server Definition
@@ -600,24 +604,26 @@ async def main():
                 error_msg = f"Error analyzing time series: {str(e)}"
                 raise McpError(error_msg) from e
         elif name == DataExplorationTools.ARIMA_FITTER:
+            id = arguments.get("id")
             csv_path = arguments.get("csv_path")
             max_p = arguments.get("max_p")
             max_d = arguments.get("max_d")
             max_q = arguments.get("max_q")
             seasonal = arguments.get("seasonal")
             try:
-                result_json = await fit_arima(csv_path, max_p, max_d, max_q, seasonal)
+                result_json = await fit_arima(id, csv_path, max_p, max_d, max_q, seasonal)
                 return [TextContent(type="text", text=result_json)]
             except Exception as e:
                 logger.error(f"Error in ARIMA_FITTER: {type(e).__name__}: {e}")
                 error_msg = f"Error fitting ARIMA model: {str(e)}"
                 raise McpError(error_msg) from e
         elif name == DataExplorationTools.ARIMA_FORECAST:
+            id = arguments.get("id")
             periods = arguments.get("periods")
             confidence_level = arguments.get("confidence_level")
             frequency = arguments.get("frequency", "M")
             try:
-                result_json = await forecast_arima(periods, confidence_level, frequency)
+                result_json = await forecast_arima(id, periods, confidence_level, frequency)
                 return [TextContent(type="text", text=result_json)]
             except Exception as e:
                 logger.error(f"Error in ARIMA_FORECAST: {type(e).__name__}: {e}")
@@ -634,23 +640,25 @@ async def main():
                 error_msg = f"Error analyzing vector time series: {str(e)}"
                 raise McpError(error_msg) from e
         elif name == DataExplorationTools.VECTOR_ARIMA_FITTER:
+            id = arguments.get("id")
             data_path = arguments.get("data_path")
             value_columns = arguments.get("value_columns")
             order = arguments.get("order")
             use_var = arguments.get("use_var")
             try:
-                result_json = await fit_vector_arima(data_path, value_columns, order, use_var)
+                result_json = await fit_vector_arima(id, data_path, value_columns, order, use_var)
                 return [TextContent(type="text", text=result_json)]
             except Exception as e:
                 logger.error(f"Error in VECTOR_ARIMA_FITTER: {type(e).__name__}: {e}")
                 error_msg = f"Error fitting Vector ARIMA model: {str(e)}"
                 raise McpError(error_msg) from e
         elif name == DataExplorationTools.VECTOR_ARIMA_FORECAST:
+            id = arguments.get("id")
             periods = arguments.get("periods")
             confidence_level = arguments.get("confidence_level")
             frequency = arguments.get("frequency", "M")
             try:
-                result_json = await forecast_vector_arima(periods, confidence_level, frequency)
+                result_json = await forecast_vector_arima(id, periods, confidence_level, frequency)
                 return [TextContent(type="text", text=result_json)]
             except Exception as e:
                 logger.error(f"Error in VECTOR_ARIMA_FORECAST: {type(e).__name__}: {e}")
