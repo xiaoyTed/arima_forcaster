@@ -540,10 +540,10 @@ async def main():
             ),
         ]
 
-    @server.call_tool()
-    async def handle_call_tool(
+    async def _call_tool_impl(
         name: str, arguments: dict | None
     ) -> list[TextContent | EmbeddedResource]:
+        """Tool dispatch implementation (may raise)."""
         logger.debug(f"Handling call_tool request for {name} with args {arguments}")
         if name == DataExplorationTools.LOAD_CSV:
             csv_path = arguments.get("csv_path")
@@ -563,7 +563,7 @@ async def main():
                 logger.error(f"Error in LOAD_CSV: {type(e).__name__}: {e}")
                 error_msg = f"Error loading CSV file: {str(e)}"
                 raise McpError(error_msg) from e
-            
+
         elif name == DataExplorationTools.RUN_SCRIPT:
             script = arguments.get("script")
             save_to_memory = arguments.get("save_to_memory")
@@ -589,6 +589,7 @@ async def main():
                 # Ensure error message is a proper string
                 error_msg = f"Error running script: {str(e)}"
                 raise McpError(error_msg) from e
+
         elif name == DataExplorationTools.ANALYSIS:
             csv_path = arguments.get("csv_path")
             frequency = arguments.get("frequency")
@@ -603,6 +604,7 @@ async def main():
                 logger.error(f"Error in ANALYSIS: {type(e).__name__}: {e}")
                 error_msg = f"Error analyzing time series: {str(e)}"
                 raise McpError(error_msg) from e
+
         elif name == DataExplorationTools.ARIMA_FITTER:
             id = arguments.get("id")
             csv_path = arguments.get("csv_path")
@@ -617,6 +619,7 @@ async def main():
                 logger.error(f"Error in ARIMA_FITTER: {type(e).__name__}: {e}")
                 error_msg = f"Error fitting ARIMA model: {str(e)}"
                 raise McpError(error_msg) from e
+
         elif name == DataExplorationTools.ARIMA_FORECAST:
             id = arguments.get("id")
             periods = arguments.get("periods")
@@ -629,6 +632,7 @@ async def main():
                 logger.error(f"Error in ARIMA_FORECAST: {type(e).__name__}: {e}")
                 error_msg = f"Error forecasting with ARIMA model: {str(e)}"
                 raise McpError(error_msg) from e
+
         elif name == DataExplorationTools.VECTOR_ANALYSIS:
             data_path = arguments.get("data_path")
             frequency = arguments.get("frequency")
@@ -639,6 +643,7 @@ async def main():
                 logger.error(f"Error in VECTOR_ANALYSIS: {type(e).__name__}: {e}")
                 error_msg = f"Error analyzing vector time series: {str(e)}"
                 raise McpError(error_msg) from e
+
         elif name == DataExplorationTools.VECTOR_ARIMA_FITTER:
             id = arguments.get("id")
             data_path = arguments.get("data_path")
@@ -652,6 +657,7 @@ async def main():
                 logger.error(f"Error in VECTOR_ARIMA_FITTER: {type(e).__name__}: {e}")
                 error_msg = f"Error fitting Vector ARIMA model: {str(e)}"
                 raise McpError(error_msg) from e
+
         elif name == DataExplorationTools.VECTOR_ARIMA_FORECAST:
             id = arguments.get("id")
             periods = arguments.get("periods")
@@ -664,8 +670,23 @@ async def main():
                 logger.error(f"Error in VECTOR_ARIMA_FORECAST: {type(e).__name__}: {e}")
                 error_msg = f"Error forecasting with Vector ARIMA model: {str(e)}"
                 raise McpError(error_msg) from e
+
         else:
             raise McpError(f"Unknown tool: {name}")
+
+    @server.call_tool()
+    async def handle_call_tool(
+        name: str, arguments: dict | None
+    ) -> list[TextContent | EmbeddedResource]:
+        """MCP call_tool handler with a top-level exception guard."""
+        try:
+            return await _call_tool_impl(name, arguments)
+        except McpError as e:
+            logger.error(f"McpError in call_tool({name}): {e}")
+            return [TextContent(type="text", text=f"ERROR: {str(e)}")]
+        except Exception as e:
+            logger.exception(f"Unhandled error in call_tool({name})")
+            return [TextContent(type="text", text=f"ERROR: {type(e).__name__}: {str(e)}")]
 
 
     async with mcp.server.stdio.stdio_server() as (read_stream, write_stream):
