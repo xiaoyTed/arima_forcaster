@@ -53,6 +53,15 @@ def _mcp_error(message: str, *, code: int = INTERNAL_ERROR, data: Any | None = N
     """Create an McpError compatible with mcp>=1.7 (expects ErrorData, not str)."""
     return McpError(ErrorData(code=code, message=message, data=data))
 
+
+def _to_bool(value: Any) -> bool:
+    """Convert value to boolean, handling string representations."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.lower() in ('true', '1', 'yes', 'on')
+    return bool(value)
+
 ### Prompt templates
 class DataExplorationPrompts(str, Enum):
     EXPLORE_DATA = "explore-data"
@@ -643,7 +652,7 @@ async def main(user_id: str | None = None):
             max_p = arguments.get("max_p")
             max_d = arguments.get("max_d")
             max_q = arguments.get("max_q")
-            seasonal = arguments.get("seasonal")
+            seasonal = _to_bool(arguments.get("seasonal"))
             logger.debug(f"Fitting ARIMA model with csv_path: {csv_path}, max_p: {max_p}, max_d: {max_d}, max_q: {max_q}, seasonal: {seasonal}")
             try:
                 result_json = await fit_arima(csv_path, max_p, max_d, max_q, seasonal)
@@ -680,7 +689,7 @@ async def main(user_id: str | None = None):
             data_path = arguments.get("data_path")
             value_columns = arguments.get("value_columns")
             order = arguments.get("order")
-            use_var = arguments.get("use_var")
+            use_var = _to_bool(arguments.get("use_var", False))
             logger.debug(f"Fitting Vector ARIMA model with data_path: {data_path}, value_columns: {value_columns}, order: {order}, use_var: {use_var}")
             try:
                 result_json = await fit_vector_arima(data_path, value_columns, order, use_var)
